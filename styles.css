@@ -3045,7 +3045,12 @@ button.stat-card {
      Calibrage, comparaison côte à côte avec Instagram) : pose 600ms,
      dépassement MINI (1.03) — le « trop rapide » ressenti était en
      réalité le rebond trop marqué, pas la durée. */
-  transition: transform 0.62s cubic-bezier(0.22, 1.08, 0.3, 1); /* v504 : retour aux réglages v500 (pose 620ms, retombée 460ms) à la demande de l'utilisateur */
+  transition: transform 0.62s cubic-bezier(0.22, 1.08, 0.3, 1), width 0.25s cubic-bezier(0, 0, 0.2, 1); /* v504 : retour aux réglages v500 (pose 620ms, retombée 460ms) à la demande de l'utilisateur */
+  /* `width` AUSSI ICI (29/11/2026, vidéo iPhone de l'utilisateur) : quand le « + » apparaît ou disparaît en changeant
+     d'onglet, la bulle change de largeur sur 0,25 s (transition posée EN LIGNE par app.js). Mais le nettoyage de
+     `useSlideIndicator` remet la transition en ligne à vide au rendu de la nouvelle page : avec `transform` seul ici,
+     la largeur sortait de la liste et le navigateur ANNULAIT son animation — la bulle finissait de grandir ou de
+     rétrécir d'un coup, en une image (13 px d'écran relevés sur la vidéo, 2,5 px reproduits dans la pane). */
   will-change: transform;
 }
 .tab-slide-ind::before {

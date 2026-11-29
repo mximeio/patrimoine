@@ -154,6 +154,18 @@ function App() {
   // `App`. Un hook posé plus bas ne serait pas déclaré pendant le chargement puis
   // le serait ensuite — c'est exactement le React #310 déposé le 31/07/2026 (§8).
   const [sousPage, setSousPage] = useState(null);
+  // LA SOUS-PAGE APPARTIENT À SA RUBRIQUE (29/11/2026). Elle est posée avec la rubrique qui l'a rendue, et ne compte (titre,
+  // « + » de la barre, historique) que tant que cette rubrique est ouverte — cf. `sousPageActive`, plus bas.
+  // Motif, relevé par l'utilisateur : d'un livret, toucher « Investissements » faisait sauter la pastille de la barre. La
+  // sous-page ne se retirait qu'au démontage de la vue d'épargne, une mise à jour APRÈS le changement d'onglet : la barre
+  // recevait d'abord « Investissements AVEC + », puis « sans + » — deux ordres de plus à la pastille, déjà lancée au
+  // toucher (cf. PIEGES.md, « un ordre intermédiaire relance le ressort »). Le compte courant n'avait pas ce défaut : son
+  // « + » vient de l'onglet, il change dans la même mise à jour.
+  // ⚠️ Identité STABLE (`useCallback` + ref) : `useEnteteSousPage` a `poser` dans ses dépendances, une fonction neuve à chaque
+  // rendu reposerait la sous-page à chaque rendu (boucle React #185).
+  const moduleRendu = useRef(moduleName);
+  moduleRendu.current = moduleName;
+  const poserSousPage = useCallback((v) => setSousPage(v ? { ...v, module: moduleRendu.current } : null), []);
   const [showSettings, setShowSettings] = useState(false);
   // Bottom sheet du menu « ⋯ » mobile (refonte nav)
   const [showSheet, setShowSheet] = useState(false);
@@ -323,9 +335,12 @@ function App() {
     });
   }
   // La sous-page COURANTE, lue par le gestionnaire de popstate (posé une fois).
-  const sousPageRef = useRef(sousPage);
-  sousPageRef.current = sousPage;
-  const sousPageOuverte = !!sousPage;
+  // La sous-page qui COMPTE : celle de la rubrique ouverte. Quittée par un autre onglet, elle cesse de compter dans la mise à
+  // jour même du changement d'onglet, sans attendre que sa vue se démonte (cf. `poserSousPage`).
+  const sousPageActive = (sousPage && sousPage.module === moduleName) ? sousPage : null;
+  const sousPageRef = useRef(sousPageActive);
+  sousPageRef.current = sousPageActive;
+  const sousPageOuverte = !!sousPageActive;
   useEffect(() => {
     navRef.current.synchroniser(moduleName, sousPageOuverte);
   }, [moduleName, sousPageOuverte]);
@@ -794,8 +809,8 @@ function App() {
     savings, portfolios, physical, snapshots,
     updateProfile,
     showToast,
-    // En-tête de sous-page : les vues de détail le posent via `useEnteteSousPage`.
-    setSousPage,
+    // En-tête de sous-page : les vues de détail le posent via `useEnteteSousPage` (rattaché à leur rubrique).
+    setSousPage: poserSousPage,
     // Charges partagées (compte joint)
     joint,
     chargesMember: !!(joint && Array.isArray(joint.members) && joint.members.includes(user.uid)),
@@ -837,7 +852,7 @@ function App() {
   // est retiré), comme les actifs physiques.
   // Restent : le compte courant (un seul compte), et toute sous-page ouverte (compte en multi, livret, enveloppe).
   // DEV v1316 : la rubrique Actifs physiques a un journal d'opérations, donc un « + » (comme une enveloppe).
-  const avecPlus = !!sousPage || (safeModule === 'checking' && !modulesEnabled.multiCheckingAccounts) || safeModule === 'physical';
+  const avecPlus = !!sousPageActive || (safeModule === 'checking' && !modulesEnabled.multiCheckingAccounts) || safeModule === 'physical';
 
   // Sélection d'un onglet (desktop et mobile). Re-tap sur l'onglet déjà
   // actif → retour en haut de page (réflexe standard des tab bars iOS).
@@ -854,7 +869,7 @@ function App() {
       // ⚠️ Ne marche que parce que la coquille SAIT qu'une sous-page est ouverte
       //  (`sousPage`), état introduit le même jour pour la ligne de titre. Avant
       //  lui, ce geste n'était pas exprimable ici.
-      if (sousPage && appScrollY() <= 4) { sousPage.onBack(); return; }
+      if (sousPageActive && appScrollY() <= 4) { sousPageActive.onBack(); return; }
       scrollAppTo(0, true);
       return;
     }
@@ -897,18 +912,18 @@ function App() {
               deux gestionnaires sur le même nœud, et React pourrait effacer ce que
               le portal y met. C'est aussi pourquoi il n'y a PAS de libellé de
               rubrique à droite — décision du 15/08/2026, cf. le CHANGELOG. */}
-          <div className={`title-row${sousPage ? ' title-row-sous-page' : ''}`}>
-            {sousPage ? (
+          <div className={`title-row${sousPageActive ? ' title-row-sous-page' : ''}`}>
+            {sousPageActive ? (
               <div className="titre-retour">
                 <button
                   type="button"
                   className="btn-retour"
-                  onClick={sousPage.onBack}
+                  onClick={sousPageActive.onBack}
                   aria-label="Retour"
                 >
                   <Icon name="chevronLeft" size={22} />
                 </button>
-                <h1 className="mobile-page-title">{sousPage.nom}</h1>
+                <h1 className="mobile-page-title">{sousPageActive.nom}</h1>
               </div>
             ) : (
               <h1 className="mobile-page-title">{tabs.find(t => t.id === safeModule)?.label}</h1>
@@ -1071,6 +1086,9 @@ function App() {
 // Desktop (seg-indicator) et Charges restent en mode `left` historique.
 function useSlideIndicator(containerRef, indicatorRef, activeSelector, deps, followKey, useTransform = false) {
   const prevFollowKey = useRef(followKey);
+  // L'onglet actif au passage précédent (29/11/2026) : la capsule qui change de largeur SANS changement d'onglet (une
+  // sous-page ouverte ou fermée) ne doit pas jouer le ressort d'un changement d'onglet — cf. `trajetDirect`.
+  const prevActif = useRef(null);
   useEffect(() => {
     const move = () => {
       const cont = containerRef.current, ind = indicatorRef.current;
@@ -1147,7 +1165,16 @@ function useSlideIndicator(containerRef, indicatorRef, activeSelector, deps, fol
       pills.forEach((p) => { p.style.transition = 'none'; });
       act.style.transition = 'none';
       act.style.flexBasis = '';
-      ind.style.transition = 'transform 0.62s cubic-bezier(0.22, 1.08, 0.3, 1), width 0.25s cubic-bezier(0, 0, 0.2, 1)';
+      // MÊME ONGLET (29/11/2026, relevé de l'utilisateur : « la bulle sur livret ne se rapetisse pas de façon très fluide ») :
+      // à l'ouverture d'une sous-page, la capsule s'étire et POUSSE l'onglet sur 0,25 s ; la bulle, partie sur le ressort de
+      // 0,62 s, prenait jusqu'à 2,2 px de retard sur un anneau de 3 px (1 px d'un côté, 5 de l'autre), rattrapé en 0,4 s.
+      // Elle bouge désormais sur la courbe EXACTE de la capsule : la position d'un onglet est linéaire en `flex-basis`, donc
+      // elle fait bloc avec sa case. Le ressort reste pour un vrai changement d'onglet, qui est un geste.
+      // ⚠️ « Réduire les animations » : le style en ligne passerait devant le `transition: none` du CSS — on le pose ici.
+      const reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      ind.style.transition = reduit ? 'none'
+        : memeOnglet ? 'transform 0.25s cubic-bezier(0, 0, 0.2, 1), width 0.25s cubic-bezier(0, 0, 0.2, 1)'
+        : 'transform 0.62s cubic-bezier(0.22, 1.08, 0.3, 1), width 0.25s cubic-bezier(0, 0, 0.2, 1)';
       const txAvant = parseFloat(ind.style.getPropertyValue('--tx'));
       move();                                   // géométrie finale : la pastille part vers sa place définitive
       // Déjà visée au toucher (v1306) : une différence d'arrondi ne doit pas relancer le ressort.
@@ -1164,6 +1191,9 @@ function useSlideIndicator(containerRef, indicatorRef, activeSelector, deps, fol
 
     const followChanged = prevFollowKey.current !== followKey;
     prevFollowKey.current = followKey;
+    const actifEl = containerRef.current ? containerRef.current.querySelector(activeSelector) : null;
+    const memeOnglet = !!actifEl && actifEl === prevActif.current;
+    prevActif.current = actifEl;
     // Retour ou avance du SYSTÈME (glisser depuis le bord, boutons du
     // navigateur) : la pastille se POSE au lieu de glisser. Audit d'interface
     // du 19/10/2026, constat 9 — filmé sur iPhone : la bulle partait de
@@ -1486,10 +1516,12 @@ function MobileTabBar({ tabs, current, onSelect, onMore, onNouvelle, avecPlus = 
     const avecPlusCible = (idx === iCourant || !avecPlusPour) ? avecPlus : !!avecPlusPour(tabs[idx].id);
     const rects = rectsPour(avecPlusCible);
     ind.style.setProperty('--tx', rects[idx].left + 'px');
-    if (Math.abs(rects[idx].width - ind.getBoundingClientRect().width) > 0.5) {
-      ind.style.transition = 'transform 0.62s cubic-bezier(0.22, 1.08, 0.3, 1), width 0.25s cubic-bezier(0, 0, 0.2, 1)';
-    }
-    ind.style.width = rects[idx].width + 'px';
+    // LA LARGEUR NE CHANGE PAS AU TOUCHER (29/11/2026, deuxième vidéo iPhone de l'utilisateur, v1343) : posée ici, elle
+    // s'animait PENDANT l'affichage de la nouvelle page — l'iPhone, occupé 2 à 3 images à la dessiner, gelait cette animation
+    // (la largeur se calcule sur le fil principal, contrairement au déplacement) puis la rattrapait d'un coup (8 à 9 px
+    // d'écran). C'est `trajetDirect` qui la change, au rendu de la page, en même temps que la capsule et le « + » — qui, eux,
+    // étaient fluides sur la vidéo, parce qu'ils ne partent qu'une fois la page dessinée. La position, elle, vise toujours
+    // la place finale dès le toucher (v1306) : elle tourne sur la puce graphique et ne gèle pas.
     setActivePreview(idx);
   };
   const onBarPointerMove = (e) => {
@@ -1536,7 +1568,7 @@ function MobileTabBar({ tabs, current, onSelect, onMore, onNouvelle, avecPlus = 
       const avecPlusCible = (g.hover === iCourant || !avecPlusPour) ? avecPlus : !!avecPlusPour(tabs[g.hover].id);
       const rects = rectsPour(avecPlusCible);
       ind.style.setProperty('--tx', rects[g.hover].left + 'px');
-      ind.style.width = rects[g.hover].width + 'px';
+      // Pas de largeur ici non plus (29/11/2026) : elle change au rendu de la page, avec la capsule (cf. l'appui).
     }
     const t = tabs[g.hover];
     // Relâcher sur l'onglet courant = re-tap (remonter en haut, géré
