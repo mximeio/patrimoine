@@ -76,11 +76,18 @@ function computeMonth(checking, mKey) {
 // toute la chaîne des mois suivants (cf. updateTRRefundsCascade).
 // LE SOLDE D'UN COMPTE COURANT POUR LE PATRIMOINE (23/11/2026, décision de l'utilisateur) : le POINTÉ, ce qui est réellement sur
 // le compte — la projection de fin de mois n'est plus qu'une information de second rang. Mois de référence : le plus récent créé
-// qui n'est pas dans le futur (`moisCourant` = `currentMonthKey()`) ; sans mois, le solde initial pour les deux. SOURCE UNIQUE :
+// qui n'est pas dans le futur (`moisCourant` = `currentMonthKey()`), OU un mois à venir qui porte déjà une ligne pointée
+// (01/12/2026, décision de l'utilisateur) : le salaire arrive le dernier jour ouvré mais se range au mois suivant, avec les
+// virements qu'il finance ; une ligne pointée est passée à la banque, elle compte dès qu'elle est pointée. Sans ça, le 30/11 au
+// soir, le PEA et le Livret A comptaient déjà les virements que le compte courant n'avait pas encore retirés (comptés deux
+// fois), et chaque point de la courbe manquait le salaire. Un mois préparé à l'avance, sans rien de pointé, reste ignoré.
+// Sans mois, le solde initial pour les deux. SOURCE UNIQUE :
 // l'accueil (carte, total, courbe), l'instantané mensuel (app.js), les totaux de la fenêtre de comparaison (backups.js) et la
 // liste des comptes en multi-comptes (checking.js) la lisent — `tests.js` vérifie qu'aucun ne reprend `balanceProjected`.
 function soldesCompteCourant(acc, moisCourant) {
-  const realKeys = Object.keys(acc.months || {}).filter(k => k <= moisCourant).sort();
+  const months = acc.months || {};
+  const aUnePointee = (k) => (months[k].operations || []).some(o => o && o.pointed);
+  const realKeys = Object.keys(months).filter(k => k <= moisCourant || aUnePointee(k)).sort();
   const refKey = realKeys[realKeys.length - 1] || null;
   const stats = refKey ? computeMonth(acc, refKey) : null;
   const initial = acc.initialBalance || 0;
