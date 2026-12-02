@@ -1257,6 +1257,14 @@ function DeltaMontant({ valeur }) {
 // pour « ne pas y toucher » écrirait donc 0, c'est-à-dire « ce support ne vaut
 // plus rien ». La règle « champ vide = valeur inchangée » exige de garder la
 // chaîne telle quelle. Le refus du négatif, lui, est repris ici.
+// Les supports d'une enveloppe, du plus gros au plus petit, comme sur la page de l'enveloppe (02/12/2026, demande de
+// l'utilisateur : ils suivaient l'ordre de création). Le tri lit la valeur ENREGISTRÉE, jamais la saisie en cours : sinon
+// les lignes changeraient de place pendant la frappe. À égalité, l'ordre de création (tri stable).
+function supportsParValeur(data) {
+  const cur = (data && data.currentValues) || {};
+  return sortByNumber((data && data.etfs) || [], e => Number(cur[e.id]) || 0);
+}
+
 function UpdateAllValuesModal({ ctx, onClose }) {
   const { user, portfolios, showToast } = ctx;
   // MÊME expression que la liste « Mes enveloppes » : l'ordre et les couleurs
@@ -1445,7 +1453,7 @@ function UpdateAllValuesModal({ ctx, onClose }) {
             </button>
             {ouverte && (
               <div style={{ marginTop: 6 }}>
-                {etfs.map(e => (
+                {supportsParValeur(p.data).map(e => (
                   <div key={e.id} className="maj-sup">
                     <span className="maj-sup-lbl">
                       {/* Maquette C' : pas de pastille de couleur sur la ligne du support ; le nom sur une ligne, le libellé
@@ -1539,7 +1547,7 @@ function UpdateValuesForm({ data, onSubmit, onDirtyChange, showToast }) {
           pas la carte elle-même : il n'y a qu'une enveloppe ici, l'encadrer
           serait un cadre autour du cadre. */}
       <div>
-        {(data.etfs || []).map(e => (
+        {supportsParValeur(data).map(e => (
           <div key={e.id} className="maj-sup">
             <span className="maj-sup-lbl">
               <span className="maj-sup-t">
