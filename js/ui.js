@@ -1122,7 +1122,7 @@ function AnneauTete({ part, fait }) {
     </svg>
   );
 }
-function CarteDeTete({ module, libelle, droite, montant, pied, children, dessous, sansIcone = false }) {
+function CarteDeTete({ module, libelle, droite, montant, pied, children, dessous, sansIcone = false, squelette = false }) {
   const cellules = (pied || []).filter(Boolean);
   // Plus d'icône dans aucune carte de tête (15/11/2026, comme la maquette C' et à la demande de l'utilisateur) : retirée
   // d'abord du compte courant, où elle serrait la pastille de projection. `sansIcone` reste accepté, sans effet.
@@ -1140,7 +1140,9 @@ function CarteDeTete({ module, libelle, droite, montant, pied, children, dessous
           {icone && <span className="ct-ico"><Icon name={icone} size={15} /></span>}
         </div>
       </div>
-      <div className="num ct-montant"><MontantTete value={montant} /></div>
+      {/* `squelette` : montant pas encore connu — la barre du squelette de l'accueil (`AccueilSquelette`, consolidated.js).
+          Une option EXPLICITE, et non `montant` à null : un montant absent ailleurs ne doit pas se changer en barre. */}
+      <div className="num ct-montant">{squelette ? <span className="sq sq--clair sq-montant" /> : <MontantTete value={montant} />}</div>
       {cellules.length > 0 && (
         <div className="ct-pied">
           {cellules.map((c, i) => {

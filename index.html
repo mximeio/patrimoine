@@ -157,9 +157,10 @@
 </head>
 <body>
   <div class="ios-top-edge-probe" aria-hidden="true"></div>
-  <div id="root">
-    <div class="loading"><div class="spinner"></div><div>Chargement</div></div>
-  </div>
+  <!-- #root VIDE au départ (02/12/2026, décision de l'utilisateur) : plus de roue écrite ici. Elle ne restait que ~30 ms avant
+       que l'app démarre, et clignotait juste avant le squelette de l'accueil. Vide, #root laisse aussi le chien de garde de
+       config.js voir une app qui ne démarre jamais (il ne regarde que si #root est vide). -->
+  <div id="root"></div>
 
   <!-- ============================================================ -->
   <!--  Modules JS — chargés dans l'ordre des dépendances             -->

@@ -139,6 +139,27 @@ input[type="number"] {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* SQUELETTE DE L'ACCUEIL (02/12/2026, maquette « Squelette de l'accueil », piste B) : les barres qui tiennent la place des
+   montants pendant l'ouverture (`AccueilSquelette`, consolidated.js). Gris sur fond blanc, blanc translucide (`.sq--clair`) sur
+   les cartes de couleur ; un reflet passe, coupé par « Réduire les animations » (bloc `prefers-reduced-motion` de fin de fichier, le seul du fichier).
+   ⚠️ Chaque barre est plus BASSE que la ligne de texte qu'elle remplace : la hauteur de la ligne reste celle du texte, donc la
+   mise en page ne bouge pas quand les chiffres arrivent. */
+@keyframes sq-reflet { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.sq {
+  display: inline-block; vertical-align: middle; border-radius: 6px;
+  background: linear-gradient(90deg, #edf0f5 0%, #f7f8fb 50%, #edf0f5 100%); background-size: 200% 100%;
+  animation: sq-reflet 1.4s ease-in-out infinite;
+}
+.sq--clair { background-image: linear-gradient(90deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.32) 50%, rgba(255,255,255,.16) 100%); }
+.sq-montant { width: 190px; height: 26px; border-radius: 8px; }
+.sq-pill { width: 150px; height: 12px; }
+.sq-sub { width: 90px; height: 9px; }
+.sq-mt { width: 86px; height: 13px; }
+.sq-pc { width: 64px; height: 9px; }
+.sq-l1 { width: 170px; height: 12px; }
+.sq-l2 { width: 220px; height: 10px; }
+.sq-courbe { display: block; width: 100%; height: 100%; border-radius: var(--r-touche); }
+
 /* Les champs (modernisation, 14/11/2026) : tous identiques, montants compris — 16 px partout (sous 16 px, Safari zoome au
    toucher), graisse 600, bord de 1,5 px, rayon 14. Le gras ne reste qu'aux montants AFFICHÉS (listes, totaux). */
 /* Filet de l'échelle typographique : un <b> ou <strong> sans graisse explicite prend 600, pas le 700 du navigateur. */
@@ -5542,6 +5563,8 @@ button.cp-seg-item { cursor: pointer; }
   .tabbar-plus { transition: opacity .2s ease; }
   .tabbar-actions.sans-plus .tabbar-plus { transform: none; }
   .sheet-swap { transition: none; }
+  /* Le squelette de l'accueil (02/12/2026) : barres immobiles, sans reflet. */
+  .sq { animation: none; }
 }
 
 /* Réglages iOS → Accessibilité → Affichage et taille du texte → « Réduire la

@@ -120,6 +120,75 @@ function creerNavigation(h) {
   };
 }
 
+// ============================================================
+//  LES ONGLETS ET LE SQUELETTE DE L'ACCUEIL (02/12/2026, maquette « Squelette de l'accueil », piste B, décision de
+//  l'utilisateur).
+//
+//  Pendant l'ouverture (≈ 0,3 s mesurée sur ordinateur, plus sur iPhone : la session se retrouve, puis les données), l'accueil
+//  s'affiche en SQUELETTE à sa place exacte — carte de tête sombre, rubriques dans leur couleur avec leur nom, barres grises à la
+//  place des chiffres — au lieu de deux roues successives. Les chiffres arrivent ensuite sans que rien ne bouge.
+//
+//  ⚠️ L'app ne connaît pas encore les rubriques actives à ce moment-là : l'APPAREIL retient, à chaque ouverture réussie, la liste
+//  des onglets (noms seulement, aucun montant) et l'adresse du compte (l'en-tête de l'ordinateur l'affiche ; Firebase la garde
+//  déjà sur l'appareil pour la session). Sans liste retenue — première ouverture, déconnexion, navigation privée, adresse qui
+//  vise une rubrique —, c'est la roue d'avant.
+//  ⚠️ On ne retient JAMAIS un profil PROVISOIRE (les défauts affichés hors ligne sans cache) : la liste serait fausse à la
+//  prochaine ouverture. Et on OUBLIE à la déconnexion comme à une session absente (`onAuthChange` à null).
+//  ⚠️ Clé par environnement : PROD et DEV partagent l'origine `mximeio.github.io`, donc le même `localStorage`.
+// ============================================================
+const ICONES_ONGLETS = { overview: 'patrimoine', checking: 'creditCard', savings: 'piggy', investments: 'chart', physical: 'coin' };
+
+// Les onglets d'un profil — SOURCE UNIQUE de la barre, de l'en-tête et du squelette (pure). `short` = libellé de la barre du bas.
+function ongletsDuProfil(profile) {
+  const m = (profile && profile.modulesEnabled) || {};
+  return [
+    { id: 'overview', label: 'Patrimoine', short: 'Patrimoine' },
+    m.checking !== false && { id: 'checking', label: checkingModuleLabel(profile), short: m.multiCheckingAccounts ? 'Comptes' : 'Compte' },
+    m.savings && { id: 'savings', label: 'Épargne', short: 'Épargne' },
+    m.investments && { id: 'investments', label: 'Investissements', short: 'Invest.' },
+    m.physical && { id: 'physical', label: 'Actifs physiques', short: 'Actifs' },
+  ].filter(Boolean).map(t => ({ ...t, icon: ICONES_ONGLETS[t.id] }));
+}
+
+const cleSquelette = () => 'patrimoine.squelette.' + (window.FIREBASE_ENV || 'prod');
+
+// Ce qu'on relit est-il exploitable ? (pure) — tout écart rend `null`, donc la roue : une valeur abîmée ou écrite par une autre
+// app de la même origine ne doit jamais dessiner un squelette faux. L'icône vient du code, jamais de la valeur relue.
+function squeletteValide(v) {
+  if (!v || typeof v !== 'object' || !Array.isArray(v.onglets)) return null;
+  const o = v.onglets;
+  if (o.length < 2 || o.length > 5 || !o[0] || o[0].id !== 'overview') return null;
+  const vus = new Set();
+  const onglets = [];
+  for (const t of o) {
+    if (!t || typeof t !== 'object' || !ICONES_ONGLETS[t.id] || vus.has(t.id)) return null;
+    if (typeof t.label !== 'string' || !t.label || t.label.length > 60) return null;
+    if (typeof t.short !== 'string' || !t.short || t.short.length > 30) return null;
+    vus.add(t.id);
+    onglets.push({ id: t.id, label: t.label, short: t.short, icon: ICONES_ONGLETS[t.id] });
+  }
+  const email = (typeof v.email === 'string' && v.email.length <= 200) ? v.email : '';
+  return { onglets, email };
+}
+
+function lireSquelette() {
+  try {
+    const brut = localStorage.getItem(cleSquelette());
+    return brut ? squeletteValide(JSON.parse(brut)) : null;
+  } catch (e) { return null; }
+}
+
+function retenirSquelette(onglets, email) {
+  try {
+    const texte = JSON.stringify({ onglets: onglets.map(({ id, label, short }) => ({ id, label, short })), email: email || '' });
+    if (localStorage.getItem(cleSquelette()) !== texte) localStorage.setItem(cleSquelette(), texte);
+  } catch (e) { /* stockage indisponible (navigation privée…) : la roue restera, rien d'autre */ }
+}
+
+function oublierSquelette() {
+  try { localStorage.removeItem(cleSquelette()); } catch (e) { /* idem */ }
+}
+
 function App() {
   if (window.CONFIG_NEEDED) return <ConfigError />;
 
@@ -292,6 +361,8 @@ function App() {
         return;
       }
       // u === null
+      // Déconnexion ou session absente : l'appareil oublie la liste des rubriques (cf. `retenirSquelette`).
+      oublierSquelette();
       if (wasLoggedIn.current) {
         // Déconnexion volontaire : reload propre. On ne touche pas au
         // state pour ne pas afficher AuthScreen entre temps.
@@ -780,14 +851,65 @@ function App() {
   // est appliquée localement, l'abonnement la remonte immédiatement, et c'est
   // LUI qui fait autorité — y compris pour annuler un refus serveur.
 
+  // L'appareil retient les rubriques pour le squelette de la prochaine ouverture (cf. `retenirSquelette`) — jamais un profil
+  // provisoire. ⚠️ Déclaré ICI, avant les retours anticipés qui suivent (règle des hooks, cf. CLAUDE.md §8).
+  useEffect(() => {
+    if (!dataLoaded || !user || !profile || profilProvisoire) return;
+    retenirSquelette(ongletsDuProfil(profile), user.email);
+  }, [dataLoaded, user, profile, profilProvisoire]);
+
   const handleSignOut = () => {
     if (!confirm('Te déconnecter de ce compte ?')) return;
     Adapter.signOut();
   };
 
+  // SQUELETTE DE L'ACCUEIL pendant l'attente (session puis données), si l'appareil a retenu les rubriques et que l'on ouvre
+  // l'accueil. ⚠️ Même STRUCTURE que le rendu normal plus bas (div > AppBar, main > .main-inner > title-row, MobileTabBar) : React
+  // garde ainsi la même barre et le même en-tête à l'arrivée des données, rien ne se remonte ni ne saute. Les boutons ne font rien.
+  if (user === undefined || (user && (!dataLoaded || !profile))) {
+    const retenu = moduleName === 'overview' ? lireSquelette() : null;
+    if (retenu) {
+      const rien = () => {};
+      return (
+        <div>
+          <AppBar
+            user={user || { email: retenu.email }}
+            onSignOut={rien}
+            tabs={retenu.onglets}
+            currentModule="overview"
+            onSelectModule={rien}
+            onOpenSearch={rien}
+            onOpenSettings={rien}
+            cacheOk={cacheOk}
+            online={netOnline}
+          />
+          <main className="main-container">
+            <div className="main-inner">
+              <div className="title-row">
+                <h1 className="mobile-page-title">{retenu.onglets[0].label}</h1>
+                <div className="title-row-slot" id="mobileTitleSlot"></div>
+              </div>
+              <AccueilSquelette rubriques={retenu.onglets.slice(1)} />
+            </div>
+          </main>
+          <MobileTabBar
+            tabs={retenu.onglets}
+            current="overview"
+            onSelect={rien}
+            onMore={rien}
+            onNouvelle={rien}
+            avecPlus={false}
+            avecPlusPour={() => false}
+            online={netOnline}
+            cacheOk={cacheOk}
+          />
+        </div>
+      );
+    }
+  }
+
   if (user === undefined) return (<div className="loading"><Spinner /><div>Chargement</div></div>);
   if (user === null) return <AuthScreen />;
-  const checkingEnabled = profile?.modulesEnabled?.checking !== false;
   // On attend juste le chargement initial du profil et des datasets. La
   // contrainte historique "checkingAccounts.length === 0" est retirée :
   // l'utilisateur peut désormais ne plus avoir aucun compte courant
@@ -821,18 +943,8 @@ function App() {
   };
 
   const modulesEnabled = profile.modulesEnabled;
-  // `short` = libellé court pour la barre de navigation basse (mobile).
-  const tabs = [
-    { id: 'overview', label: 'Patrimoine', short: 'Patrimoine', icon: 'patrimoine' },
-    checkingEnabled && {
-      id: 'checking', label: checkingModuleLabel(profile),
-      short: profile?.modulesEnabled?.multiCheckingAccounts ? 'Comptes' : 'Compte',
-      icon: 'creditCard',
-    },
-    modulesEnabled.savings && { id: 'savings', label: 'Épargne', short: 'Épargne', icon: 'piggy' },
-    modulesEnabled.investments && { id: 'investments', label: 'Investissements', short: 'Invest.', icon: 'chart' },
-    modulesEnabled.physical && { id: 'physical', label: 'Actifs physiques', short: 'Actifs', icon: 'coin' },
-  ].filter(Boolean);
+  // Les onglets : `ongletsDuProfil` (plus haut), source unique partagée avec le squelette de l'accueil.
+  const tabs = ongletsDuProfil(profile);
 
   const safeModule = tabs.find(t => t.id === moduleName) ? moduleName : 'overview';
 

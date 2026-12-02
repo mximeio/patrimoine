@@ -251,6 +251,64 @@ function ConsolidatedView({ ctx, onNavigate }) {
 }
 
 // ============================================================
+//  SQUELETTE DE L'ACCUEIL (02/12/2026, piste B de la maquette « Squelette de l'accueil ») — affiché par `App` pendant
+//  l'ouverture, quand l'appareil a retenu les rubriques (cf. `retenirSquelette`, app.js).
+//  🔴 MÊMES CLASSES ET MÊME STRUCTURE que `ConsolidatedView` juste au-dessus : c'est ce qui garantit que rien ne bouge quand les
+//  chiffres arrivent. Toute retouche de la mise en page de l'accueil se reporte ici (carte de tête, pile, section « Évolution »).
+//  Les barres (`.sq`) prennent la place des montants ; noms, icônes et couleurs sont déjà les vrais.
+// ============================================================
+function AccueilSquelette({ rubriques }) {
+  const periodes = [{ key: '3', label: '3M' }, { key: '12', label: '12M' }, { key: 'all', label: 'Tout' }];
+  const barre = (cls) => <span className={`sq ${cls}`} />;
+  return (
+    <div role="status" aria-label="Chargement de tes données">
+      <div className="accueil-haut" aria-hidden="true">
+        <CarteDeTete module="overview" libelle="Patrimoine total" squelette pied={[]}
+          droite={<span className="ct-pill">{barre('sq--clair sq-pill')}</span>} />
+      </div>
+
+      <section className="section-accueil" aria-hidden="true">
+        <div className="section-tete"><h2>Mes rubriques</h2></div>
+        <div className="pile-rub" style={{ '--n': rubriques.length }}>
+          {rubriques.map(c => (
+            <button key={c.id} type="button" tabIndex={-1} className={`carte-rub carte-rub--${c.id}`} style={{ background: CARTE_FONDS[c.id] }}>
+              <span className="carte-rub-rang">
+                <span className="carte-rub-nom"><i><Icon name={c.icon} size={17} /></i>
+                  <span className="carte-rub-nomw"><span>{c.label}</span><span className="carte-rub-sub">{barre('sq--clair sq-sub')}</span></span>
+                </span>
+                <span className="carte-rub-droite">
+                  <span className="carte-rub-mt num">{barre('sq--clair sq-mt')}</span>
+                  <span className="carte-rub-pc num">{barre('sq--clair sq-pc')}</span>
+                </span>
+              </span>
+              <span className="carte-rub-bas">
+                <span>{barre('sq--clair sq-sub')}</span>
+                <span className="num carte-rub-pc-bas">{barre('sq--clair sq-pc')}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="section-accueil" aria-hidden="true">
+        <div className="section-tete">
+          <h2>Évolution</h2>
+          <div className="period-toggle">
+            {periodes.map(p => (
+              <button key={p.key} type="button" tabIndex={-1} className={SESSION_ACCUEIL.periode === p.key ? 'active' : ''}>{p.label}</button>
+            ))}
+          </div>
+        </div>
+        <div className="card evo-carte">
+          <div className="evo-lecture">{barre('sq-l1')}{barre('sq-l2')}</div>
+          <div className="evo-cadre" style={{ height: HAUTEUR_COURBE }}>{barre('sq-courbe')}</div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ============================================================
 //  GRAPHIQUE D'ÉVOLUTION (aires empilées par catégorie)
 // ============================================================
 function PatrimoineEvolutionChart({ data, enabled, profile }) {
