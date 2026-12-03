@@ -64,6 +64,9 @@ function PhysicalView({ ctx }) {
   const datesPrix = detenus.map((x) => x.a.priceUpdatedAt).filter(Boolean).sort();
   const dateMaj = datesPrix[0] || null;
   const journal = journalPhysique(actifs);
+  // Squelette des actifs physiques (03/12/2026) : les actifs détenus et les opérations récentes affichés (8 au plus).
+  useEffect(() => { if (!ctx.profilProvisoire) noterPageSquelette('physical', { detenus: detenus.length, operations: Math.min(journal.length, 8) }); },
+    [detenus.length, journal.length, ctx.profilProvisoire]);
 
   // 🔴 MOTIF DU COMPTE COURANT (01/09/2026) — on rend la main sans attendre l'accusé serveur ; l'abonnement
   // (`subscribePhysical`, app.js) fait autorité et ramène l'écran à la vérité si le serveur refuse.

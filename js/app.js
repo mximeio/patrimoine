@@ -168,7 +168,60 @@ function squeletteValide(v) {
     onglets.push({ id: t.id, label: t.label, short: t.short, icon: ICONES_ONGLETS[t.id] });
   }
   const email = (typeof v.email === 'string' && v.email.length <= 200) ? v.email : '';
-  return { onglets, email };
+  return { onglets, email, pages: pagesValides(v.pages) };
+}
+
+// CE QUE CHAQUE PAGE DE RUBRIQUE A AFFICHÉ (03/12/2026, squelettes des rubriques, décision de l'utilisateur : « retenir ») :
+// des NOMBRES de lignes et des interrupteurs, jamais un montant — de quoi dessiner son squelette à la bonne longueur. Noté par
+// la page elle-même (`noterPageSquelette`), donc toujours ce qu'elle montre. Pure : tout champ douteux est écarté.
+const CHAMPS_PAGES = {
+  checking: { lignes: 'n', tickets: 'b', masque: 'b', fige: 'b', mois: 'mois' },
+  savings: { lignes: 'n' },
+  investments: { lignes: 'n', alerte: 'b' },
+  physical: { detenus: 'n', operations: 'n' },
+};
+function pagesValides(p) {
+  const out = {};
+  if (!p || typeof p !== 'object') return out;
+  Object.keys(CHAMPS_PAGES).forEach(r => {
+    const brut = p[r];
+    if (!brut || typeof brut !== 'object') return;
+    const propre = {};
+    Object.entries(CHAMPS_PAGES[r]).forEach(([k, t]) => {
+      const x = brut[k];
+      if (t === 'n' && Number.isInteger(x) && x >= 0 && x <= 60) propre[k] = x;
+      if (t === 'b' && typeof x === 'boolean') propre[k] = x;
+      if (t === 'mois' && typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x)) propre[k] = x;
+    });
+    if (Object.keys(propre).length) out[r] = propre;
+  });
+  return out;
+}
+
+// Une page note ce qu'elle affiche ; fusionné avec ce que l'appareil retient déjà (les rubriques, les autres pages). Écrit
+// seulement si quelque chose change. Appelée après le rendu (effet), jamais pendant.
+function noterPageSquelette(rubrique, infos) {
+  if (!CHAMPS_PAGES[rubrique]) return;
+  try {
+    const brut = localStorage.getItem(cleSquelette());
+    const v = brut ? JSON.parse(brut) : {};
+    const pages = (v && typeof v.pages === 'object' && v.pages) ? v.pages : {};
+    const page = Object.assign({}, pages[rubrique], infos);
+    const texte = JSON.stringify(Object.assign({}, v, { pages: Object.assign({}, pages, { [rubrique]: page }) }));
+    if (texte !== brut) localStorage.setItem(cleSquelette(), texte);
+  } catch (e) { /* stockage indisponible ou valeur abîmée : la roue restera */ }
+}
+
+// Quel squelette pour l'ouverture ? (pure) — l'accueil s'il est demandé ; une rubrique si elle est parmi les onglets retenus et
+// que sa page a déjà été notée ; sinon rien, donc la roue. Le compte courant en MULTI-comptes (liste des comptes) n'a pas de
+// squelette : la roue.
+function squeletteAOuvrir(module, retenu) {
+  if (!retenu) return null;
+  if (module === 'overview') return 'overview';
+  const onglet = retenu.onglets.find(t => t.id === module);
+  if (!onglet || !retenu.pages || !retenu.pages[module]) return null;
+  if (module === 'checking' && (onglet.short === 'Comptes' || retenu.pages.checking.lignes === undefined)) return null;
+  return module;
 }
 
 function lireSquelette() {
@@ -180,8 +233,12 @@ function lireSquelette() {
 
 function retenirSquelette(onglets, email) {
   try {
-    const texte = JSON.stringify({ onglets: onglets.map(({ id, label, short }) => ({ id, label, short })), email: email || '' });
-    if (localStorage.getItem(cleSquelette()) !== texte) localStorage.setItem(cleSquelette(), texte);
+    const brut = localStorage.getItem(cleSquelette());
+    // Les pages notées par les vues (`noterPageSquelette`) sont GARDÉES : les effets des vues passent avant celui d'App.
+    let pages = {};
+    try { const v = brut ? JSON.parse(brut) : null; if (v && typeof v.pages === 'object' && v.pages) pages = v.pages; } catch (e) {}
+    const texte = JSON.stringify({ onglets: onglets.map(({ id, label, short }) => ({ id, label, short })), email: email || '', pages });
+    if (brut !== texte) localStorage.setItem(cleSquelette(), texte);
   } catch (e) { /* stockage indisponible (navigation privée…) : la roue restera, rien d'autre */ }
 }
 
@@ -863,20 +920,22 @@ function App() {
     Adapter.signOut();
   };
 
-  // SQUELETTE DE L'ACCUEIL pendant l'attente (session puis données), si l'appareil a retenu les rubriques et que l'on ouvre
-  // l'accueil. ⚠️ Même STRUCTURE que le rendu normal plus bas (div > AppBar, main > .main-inner > title-row, MobileTabBar) : React
+  // SQUELETTE pendant l'attente (session puis données), si l'appareil a retenu les rubriques : celui de l'accueil, ou depuis
+  // le 03/12/2026 celui de la rubrique que l'adresse demande (`squeletteAOuvrir`). ⚠️ Même STRUCTURE que le rendu normal plus bas (div > AppBar, main > .main-inner > title-row, MobileTabBar) : React
   // garde ainsi la même barre et le même en-tête à l'arrivée des données, rien ne se remonte ni ne saute. Les boutons ne font rien.
   if (user === undefined || (user && (!dataLoaded || !profile))) {
-    const retenu = moduleName === 'overview' ? lireSquelette() : null;
-    if (retenu) {
+    const retenu = lireSquelette();
+    const squelette = squeletteAOuvrir(moduleName, retenu);
+    if (squelette) {
       const rien = () => {};
+      const avecPlusSq = squelette === 'checking' || squelette === 'physical';
       return (
         <div>
           <AppBar
             user={user || { email: retenu.email }}
             onSignOut={rien}
             tabs={retenu.onglets}
-            currentModule="overview"
+            currentModule={squelette}
             onSelectModule={rien}
             onOpenSearch={rien}
             onOpenSettings={rien}
@@ -886,20 +945,22 @@ function App() {
           <main className="main-container">
             <div className="main-inner">
               <div className="title-row">
-                <h1 className="mobile-page-title">{retenu.onglets[0].label}</h1>
+                <h1 className="mobile-page-title">{retenu.onglets.find(t => t.id === squelette).label}</h1>
                 <div className="title-row-slot" id="mobileTitleSlot"></div>
               </div>
-              <AccueilSquelette rubriques={retenu.onglets.slice(1)} />
+              {squelette === 'overview'
+                ? <AccueilSquelette rubriques={retenu.onglets.slice(1)} />
+                : <RubriqueSquelette rubrique={squelette} page={retenu.pages[squelette]} />}
             </div>
           </main>
           <MobileTabBar
             tabs={retenu.onglets}
-            current="overview"
+            current={squelette}
             onSelect={rien}
             onMore={rien}
             onNouvelle={rien}
-            avecPlus={false}
-            avecPlusPour={() => false}
+            avecPlus={avecPlusSq}
+            avecPlusPour={(id) => id === 'checking' || id === 'physical'}
             online={netOnline}
             cacheOk={cacheOk}
           />
@@ -1201,6 +1262,9 @@ function useSlideIndicator(containerRef, indicatorRef, activeSelector, deps, fol
   // L'onglet actif au passage précédent (29/11/2026) : la capsule qui change de largeur SANS changement d'onglet (une
   // sous-page ouverte ou fermée) ne doit pas jouer le ressort d'un changement d'onglet — cf. `trajetDirect`.
   const prevActif = useRef(null);
+  // Premier placement (03/12/2026) : la pastille se POSE sur son onglet, sans glisser depuis le premier. Avant, à l'ouverture
+  // d'une rubrique, elle partait de « Patrimoine » ; plus visible depuis que la barre s'affiche dès le squelette.
+  const dejaPose = useRef(false);
   useEffect(() => {
     const move = () => {
       const cont = containerRef.current, ind = indicatorRef.current;
@@ -1342,7 +1406,7 @@ function useSlideIndicator(containerRef, indicatorRef, activeSelector, deps, fol
       finTrajet = setTimeout(() => finirTrajet(), 600);
     }
     else if (followChanged) follow(340);
-    else if (systeme && indicatorRef.current) {
+    else if ((systeme || !dejaPose.current) && indicatorRef.current) {
       const ind = indicatorRef.current;
       // Les icônes aussi : `.tab-pill` fond sa couleur en 0,3 s, et pendant ce
       // fondu l'icône d'arrivée restait sombre dans la bulle sombre (vidéo de
@@ -1355,6 +1419,7 @@ function useSlideIndicator(containerRef, indicatorRef, activeSelector, deps, fol
       ind.style.transition = '';
       pills.forEach((p) => { p.style.transition = ''; });
     } else move();
+    dejaPose.current = true;
 
     // Recalage quand la police web finit de charger (largeurs des libellés)
     // et en fin de transition par sécurité.

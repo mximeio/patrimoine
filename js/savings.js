@@ -109,6 +109,8 @@ function SavingsConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, onCre
   const totalInterest = savings.reduce((s, a) => s + computeSavingsStats(a).interets, 0);
   const tries = sortByNumber(savings, s => computeSavingsBalance(s));
   const enEdition = editId ? savings.find(s => s.id === editId) : null;
+  // Squelette de l'épargne (03/12/2026) : le nombre de livrets affichés (`noterPageSquelette`, app.js).
+  useEffect(() => { if (!ctx.profilProvisoire) noterPageSquelette('savings', { lignes: savings.length }); }, [savings.length, ctx.profilProvisoire]);
 
   return (
     <div className="vue-rub">

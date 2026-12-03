@@ -385,6 +385,14 @@ function CheckingView({ ctx, onBack }) {
     setOpCreateSignal(n => n + 1);
   });
 
+  // Squelette du compte courant (03/12/2026) : la page note le mois affiché, les tickets resto et le mois figé — de quoi
+  // dessiner son squelette à la prochaine ouverture (`noterPageSquelette`, app.js). Jamais sur un profil provisoire.
+  useEffect(() => {
+    if (!hasMonths || ctx.profilProvisoire) return;
+    const k = checking.months[currentMonthLocal] ? currentMonthLocal : sortedKeys[sortedKeys.length - 1];
+    noterPageSquelette('checking', { mois: k, tickets: checking.settings.trEnabled !== false, fige: !!(checking.months[k] || {}).frozen });
+  });
+
   if (!hasMonths) {
     return (<div className="loading" style={{ minHeight: 200 }}><Spinner /></div>);
   }
@@ -1706,6 +1714,9 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
   const setHidePointed = (v) => { if (onHidePointedChange) onHidePointedChange(!!v); };
   const hideActive = !!hidePointed && !frozen;
   const pointedCount = items.filter(it => it.pointed).length;
+  // Squelette du compte courant (03/12/2026) : le nombre de lignes affichées (hors celles qui partent) et l'œil.
+  const lignesAffichees = items.filter(it => !hideActive || !it.pointed).length;
+  useEffect(() => { noterPageSquelette('checking', { lignes: lignesAffichees, masque: hideActive }); }, [lignesAffichees, hideActive]);
 
   // Pointage pendant le masquage : la ligne reste rendue ~380ms avec un
   // fondu avant de disparaître (feedback « c'est fait »).

@@ -309,6 +309,201 @@ function AccueilSquelette({ rubriques }) {
 }
 
 // ============================================================
+//  SQUELETTES DES RUBRIQUES (03/12/2026, maquette `_maquettes/Mockup-Squelettes-Rubriques/`) — affichés par `App` quand on
+//  rouvre l'app sur une rubrique (`#compte-courant`, `#epargne`…) et que la page a été notée (`noterPageSquelette`, app.js).
+//  `page` : ce que la page a affiché la dernière fois — nombres de lignes, tickets resto, œil, mois figé, alerte —, jamais un
+//  montant. 🔴 MÊMES CLASSES ET MÊME STRUCTURE que les pages réelles (CheckingView, SavingsConsolidatedView,
+//  PortfoliosConsolidatedView, PhysicalView) : toute retouche de l'une se reporte ici, sinon l'écran saute à l'ouverture.
+// ============================================================
+function RubriqueSquelette({ rubrique, page = {} }) {
+  const rien = () => {};
+  const barre = (cls, style) => <span className={`sq ${cls}`} style={style} />;
+  const largeurs = [128, 176, 110, 72, 150, 96, 136, 84, 118, 160];
+  const n = (k) => Math.max(0, Math.min(60, page[k] || 0));
+  const kebab = <button type="button" className="btn-icon hero-kebab" tabIndex={-1} aria-hidden="true">⋯</button>;
+  // La chip de mois du téléphone vit dans la ligne de titre (portail), comme dans `CheckingView`.
+  const [slot, setSlot] = useState(null);
+  useEffect(() => { if (rubrique === 'checking') setSlot(document.getElementById('mobileTitleSlot')); }, [rubrique]);
+  const enveloppe = (enfants) => <div className="vue-rub" role="status" aria-label="Chargement de tes données">{enfants}</div>;
+
+  if (rubrique === 'checking') {
+    const mois = page.mois || currentMonthKey();
+    const chip = (id, variant) => (
+      <MonthChip id={id} variant={variant} label={monthLabel(mois)} labelShort={variant === 'light' ? monthLabelShort(mois) : undefined}
+        onPrev={rien} onNext={rien} prevDisabled={false} nextDisabled={false} pickerOpen={false} togglePicker={rien} popover={null} locked={!!page.fige} />
+    );
+    const cellule = { label: barre('sq--clair sq-sub'), value: barre('sq--clair sq-mt'), fil: 0 };
+    return enveloppe(<>
+      {slot && ReactDOM.createPortal(chip('title', 'light'), slot)}
+      <div className="colle">
+        <CarteDeTete module="checking" libelle="Solde pointé" squelette sansIcone pied={[cellule, cellule]}
+          droite={<>{chip('hero', 'hero')}<button type="button" className="ct-pill ct-pill-btn num proj-value" tabIndex={-1} aria-hidden="true">
+            <span className="ct-pill-lib">Projection </span>{barre('sq--clair sq-mt', { width: 58 })}
+            <span className="proj-chev"><Icon name="chevronDown" size={11} /></span></button>{kebab}</>} />
+        <div className="pastilles-cc">
+          <div className="pastille-cc">
+            <span className="pastille-cc-ico"><Icon name="rotate" size={13} /></span>
+            <span className="pastille-cc-lib"><span className="pcc-long">Reste mois préc.</span><span className="pcc-court">Mois préc.</span></span>
+            <b className="num">{barre('sq-mt', { width: 56 })}</b>
+          </div>
+          {page.tickets && (
+            <button type="button" className="pastille-cc pastille-cc-tr" tabIndex={-1} aria-hidden="true">
+              <span className="pastille-cc-ico"><Icon name="utensils" size={13} /></span>
+              <span className="pastille-cc-lib"><span className="pcc-long">Tickets resto</span><span className="pcc-court">Tickets</span></span>
+              <b className="num">{barre('sq-pc', { width: 44 })}</b>
+              <span className="pastille-cc-chev" aria-hidden="true">›</span>
+            </button>
+          )}
+        </div>
+      </div>
+      <div className={page.fige ? 'frozen-month' : undefined}>
+        <div className="section-block ops-c">
+          <div className="section-header">
+            <h2 className="ops-titre">Opérations</h2>
+            <div className="ops-outils">
+              {!page.fige && (
+                <button type="button" className={`ops-eye-pill${page.masque ? ' on' : ''}`} tabIndex={-1} aria-hidden="true">
+                  <span className="eye-ico eye-ico-rest"><Icon name={page.masque ? 'eyeOff' : 'eye'} size={13} /></span>
+                  <span className="eye-ico eye-ico-hover"><Icon name={page.masque ? 'eye' : 'eyeOff'} size={13} /></span>
+                  <span className="ops-eye-lib">{page.masque ? 'Afficher les pointées' : 'Masquer les pointées'}</span>
+                </button>
+              )}
+              {!page.fige && <button type="button" className="btn btn-accent ops-nouvelle" tabIndex={-1} aria-hidden="true"><Icon name="plus" size={15} /> Nouvelle</button>}
+            </div>
+          </div>
+          <div className="tx-list">
+            {Array.from({ length: n('lignes') }, (_, i) => (
+              <div key={i} className={`tx-row with-edit${page.masque ? ' unpointed' : ''}`}>
+                <span className="tx-icon tx-grip expense"><Icon name="poignee" size={14} /></span>
+                <div className="tx-check-hit"><div className="tx-check" /></div>
+                <div className="op-main"><span className="op-label">{barre('sq-lib', { width: largeurs[i % largeurs.length] })}</span></div>
+                <div className="tx-amount-wrap">{barre('sq-mt')}</div>
+                <button type="button" className="tx-edit" tabIndex={-1} aria-hidden="true"><Icon name="pencil" size={12} /></button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>);
+  }
+
+  // Une ligne de liste des pages « livrets » et « enveloppes » (`SavingsListRow`, `PortfolioListRow`).
+  const ligneListe = (i, couleur, deuxLignes) => (
+    <button key={i} type="button" className="portfolio-list-row" tabIndex={-1} aria-hidden="true">
+      <div className="portfolio-list-icon portfolio-list-av" style={{ background: fondPastille(couleur) }} />
+      <div className="portfolio-list-main">
+        <div className="portfolio-list-name">{barre('sq-lib', { width: largeurs[(i + 2) % largeurs.length] })}</div>
+        <div className="portfolio-list-sub">{barre('sq-sub')}</div>
+      </div>
+      <div className="portfolio-list-right">
+        <div className="num" style={{ fontSize: 14, fontWeight: 500 }}>{barre('sq-mt')}</div>
+        {deuxLignes && <div className="num" style={{ fontSize: 12, marginTop: 2 }}>{barre('sq-pc')}</div>}
+      </div>
+      <span className="portfolio-list-arrow" aria-hidden="true">›</span>
+    </button>
+  );
+  const entete = (classeIcone, icone, titre, nombre, outils) => (
+    <div className="section-header">
+      <div className="section-title"><span className={`section-icon ${classeIcone}`}><Icon name={icone} size={14} /></span>{titre}</div>
+      {nombre !== null && <span className="section-aide">{nombre}</span>}
+      {outils}
+    </div>
+  );
+
+  if (rubrique === 'savings') {
+    return enveloppe(<>
+      <div className="colle">
+        <CarteDeTete module="savings" libelle="Solde total" squelette droite={kebab}
+          pied={[{ label: 'Nombre de comptes', value: barre('sq--clair sq-pc') }, { label: 'Intérêts perçus', value: barre('sq--clair sq-mt') }]} />
+      </div>
+      <div className="section-block">
+        {entete('savings', 'piggy', "Mes comptes d'épargne", n('lignes'))}
+        <div>{Array.from({ length: n('lignes') }, (_, i) => ligneListe(i, MODULE_COLORS.savings, false))}</div>
+      </div>
+    </>);
+  }
+
+  if (rubrique === 'investments') {
+    return enveloppe(<>
+      <div className="colle">
+        <CarteDeTete module="investments" libelle="Valeur totale" squelette
+          droite={<><span className="ct-pill">{barre('sq--clair sq-pill')}</span>{kebab}</>}
+          pied={[{ label: 'Plus-value', value: barre('sq--clair sq-mt') }, { label: 'Investi', value: barre('sq--clair sq-mt') },
+            { label: 'Cash non investi', court: 'Cash', value: barre('sq--clair sq-pc') }]} />
+        {page.alerte && (
+          <div className="alerte-valo alerte-valo--page">
+            <span className="alerte-valo-ico"><Icon name="calendar" size={16} /></span>
+            <div>
+              <b>Valorisation à rafraîchir</b>
+              <p>{barre('sq-sub')}</p>
+              <button type="button" className="btn btn-accent" tabIndex={-1} aria-hidden="true">Mettre à jour</button>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="section-block">
+        {entete('invest', 'layers', 'Mes enveloppes', n('lignes'))}
+        <div>{Array.from({ length: n('lignes') }, (_, i) => ligneListe(i, MODULE_COLORS.investments, true))}</div>
+      </div>
+    </>);
+  }
+
+  if (rubrique === 'physical') {
+    return enveloppe(<>
+      <div className="colle">
+        <CarteDeTete module="physical" libelle="Valeur totale" squelette
+          droite={<><span className="ct-pill">{barre('sq--clair sq-pc')}</span>{kebab}</>}
+          pied={[{ label: 'Plus-value', value: barre('sq--clair sq-mt') }, { label: 'Investi', value: barre('sq--clair sq-mt') }]} />
+        <div className="pastilles-cc pastilles-cc--seule">
+          <button type="button" className="pastille-cc pastille-cc-ouvre" tabIndex={-1} aria-hidden="true">
+            <span className="pastille-cc-ico"><Icon name="calendar" size={13} /></span>
+            <span className="pastille-cc-lib">Màj</span>
+            <b className="num">{barre('sq-mt')}</b>
+            <span className="pastille-cc-chev" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
+      <div className="section-block" style={{ marginBottom: 16 }}>
+        {entete('physical', 'coin', 'Actifs détenus', n('detenus'))}
+        <div>
+          {Array.from({ length: n('detenus') }, (_, i) => (
+            <div key={i} className="support-row">
+              <span className="support-icon" style={{ background: fondPastille(MODULE_COLORS.physical) }} />
+              <div className="support-main">
+                <div className="support-name">{barre('sq-lib', { width: largeurs[(i + 4) % largeurs.length] })}</div>
+                <div className="support-sub">{barre('sq-sub')}</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div className="support-value num">{barre('sq-mt')}</div>
+                <div className="support-gain num">{barre('sq-pc')}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="section-block">
+        {entete('physical', 'list', 'Opérations récentes', null,
+          <div className="ops-outils"><button type="button" className="btn btn-accent ops-nouvelle" tabIndex={-1} aria-hidden="true"><Icon name="plus" size={15} /> Nouvelle</button></div>)}
+        <div>
+          {Array.from({ length: n('operations') }, (_, i) => (
+            <div key={i} className="op-row">
+              <span className="tx-icon" style={{ background: 'var(--surface-alt)' }} />
+              <div className="op-main"><span className="op-label">{barre('sq-lib', { width: largeurs[(i + 1) % largeurs.length] })}</span><span className="op-date">{barre('sq-date')}</span></div>
+              <div className="num op-amount">{barre('sq-mt')}</div>
+              <button type="button" className="tx-edit" tabIndex={-1} aria-hidden="true"><Icon name="pencil" size={12} /></button>
+            </div>
+          ))}
+        </div>
+        {n('operations') > 0 && (
+          <div className="section-footer"><button type="button" className="btn-add" tabIndex={-1} aria-hidden="true">Voir toutes les opérations</button></div>
+        )}
+      </div>
+    </>);
+  }
+  return null;
+}
+
+// ============================================================
 //  GRAPHIQUE D'ÉVOLUTION (aires empilées par catégorie)
 // ============================================================
 function PatrimoineEvolutionChart({ data, enabled, profile }) {

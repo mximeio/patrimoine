@@ -159,6 +159,9 @@ input[type="number"] {
 .sq-l1 { width: 170px; height: 12px; }
 .sq-l2 { width: 220px; height: 10px; }
 .sq-courbe { display: block; width: 100%; height: 100%; border-radius: var(--r-touche); }
+/* Squelettes des rubriques (03/12/2026) : la largeur d'un libellé est posée en ligne, elle varie d'une ligne à l'autre. */
+.sq-lib { height: 12px; max-width: 100%; }
+.sq-date { width: 48px; height: 10px; }
 
 /* Les champs (modernisation, 14/11/2026) : tous identiques, montants compris — 16 px partout (sous 16 px, Safari zoome au
    toucher), graisse 600, bord de 1,5 px, rayon 14. Le gras ne reste qu'aux montants AFFICHÉS (listes, totaux). */

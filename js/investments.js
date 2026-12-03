@@ -146,6 +146,9 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
     ? Math.max(0, Math.floor((Date.now() - new Date(oldestUpdate.d + 'T12:00:00').getTime()) / 86400000))
     : 0;
   const staleWarn = !allSameDate && staleDays > 30;
+  // Squelette des investissements (03/12/2026) : le nombre d'enveloppes et l'alerte de valorisation (`noterPageSquelette`).
+  useEffect(() => { if (!ctx.profilProvisoire) noterPageSquelette('investments', { lignes: portfolios.length, alerte: !!staleWarn }); },
+    [portfolios.length, staleWarn, ctx.profilProvisoire]);
 
   const positive = consolidated.totalGain >= 0;
   // L'ordre de la liste, repris par la fenêtre « Réglages ».
