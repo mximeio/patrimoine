@@ -1447,7 +1447,6 @@ input[type="month"] {
    touchable. Sur un mois figé, il reste masqué (règle d'origine), d'où la colonne sans crayon juste au-dessus. */
 .section-block.ops-c .tx-row.with-edit,
 .section-block.ops-c .tx-row.composite-row.with-edit { grid-template-columns: var(--grip-col, 14px) var(--case-col, 30px) minmax(0, 1fr) var(--amt-w, 112px) 32px; padding-right: 0; } /* crayon ROND de 32 au bord (piste A minimale, 26/11/2026) — 22 et 4 px de marge avant */
-.section-block.ops-c .tx-check-hit { margin: -3px 0 -3px 0; }
 /* Case CENTRÉE dans sa colonne de 30 px (15/11/2026, demande de l'utilisateur) : depuis qu'elle fait 20 px, calée à gauche elle
    laissait 15 px d'air avant le libellé et touchait presque la poignée ; centrée, ~11 px de chaque côté. ⚠️ Le retour à gauche
    de la v539 valait pour l'ancienne colonne serrée autour d'une case de 18 px. */
@@ -1545,11 +1544,15 @@ input[type="month"] {
 /* ZONES DE TOUCHER élargies sans rien déplacer (15/11/2026, simulation Mockup-Zones-Toucher validée par l'utilisateur) :
    - la poignée couvre toute la hauteur de la ligne et 19 px de large (sa colonne de 14 + l'écart de 5), jusqu'à la case sans la
      chevaucher — un déplacement ne s'arme qu'après l'appui long de 300 ms (dnd.js), faire défiler n'en déclenche pas ;
-   - la case couvre 35 × 45 px : elle reprend les 5 px morts avant le libellé ; la case dessinée reste à sa place (padding). */
+   - la case couvre 33 × 36 px depuis le 10/12/2026 (35 × 45 avant, toute la hauteur de la ligne) : 5 px à gauche, là où
+     commence la poignée, 8 px au-dessus, au-dessous et à droite. ⚠️ Pleine hauteur, les zones de deux lignes se touchaient : un
+     pouce tombé à plus de 23 px du centre d'une case cochait la ligne voisine (deux vidéos iPhone, PROD et DEV, et le loupé du
+     10/12). Elles laissent désormais 10 px neutres entre elles, il faut tomber à plus de 28 px (maquette Mockup-Zone-Toucher-Case,
+     « Entre-deux », choix de l'utilisateur). La case dessinée reste à sa place (padding, centrage vertical). */
 .section-block.ops-c .tx-row > .tx-grip,
 .liste-rec .recurring-row.recurring-row > .tx-grip,
 .modal .tx-row.tr-row.tr-row > .tx-grip { align-self: stretch; height: auto; width: 19px; margin: -3px 0; border-radius: 0; }
-.section-block.ops-c .tx-check-hit.tx-check-hit { width: 35px; margin-right: -5px; padding-left: 5px; justify-content: flex-start; }
+.section-block.ops-c .tx-check-hit.tx-check-hit { width: 33px; height: 36px; align-self: center; margin: 0 -3px 0 0; padding-left: 5px; justify-content: flex-start; }
 /* La zone invisible de 10 px tout autour de la poignée (v541, `.dnd-handle::before`) mordait sur la case : toucher le bord gauche
    de la case attrapait la poignée (mesuré : x = 34 à 43 px). La poignée couvrant désormais toute sa bande, ce débord est retiré
    ici — la case se coche sur toute sa zone. */
@@ -1569,7 +1572,7 @@ input[type="month"] {
    Remplace les 11 px du 14/11 et du 16/11/2026, posés avant la piste A3 quand le crayon était lui-même à 11 px du bord. */
 .mode-dates, .frozen-month { --case-col: 20px; }
 .mode-dates .tx-row > .tx-check-hit.tx-check-hit.tx-check-hit,
-.frozen-month .tx-row > .tx-check-hit.tx-check-hit.tx-check-hit { margin-left: -5px; padding-left: 0; width: 30px; }
+.frozen-month .tx-row > .tx-check-hit.tx-check-hit.tx-check-hit { margin-left: -5px; padding-left: 0; width: 28px; } /* la case + 8 px à droite (10/12/2026, 10 avant) */
 .ops-c.mode-dates .composite-comps.composite-comps,
 .frozen-month .ops-c .composite-comps.composite-comps { margin-left: 30px; }
 .modal .mode-dates .tx-row.tr-row.tr-row.tr-row > .op-main,
@@ -2126,6 +2129,14 @@ button.stat-card {
   /* justify-content: flex-start (v539) : la case visuelle reste calée À GAUCHE
      de sa colonne, comme avant la v538 — le centrage (v538) l'avait décalée
      de ~3px vers la droite (régression signalée). */
+  touch-action: manipulation;
+  /* ⚠️ touch-action: manipulation (10/12/2026, deux vidéos iPhone avec le témoin des touchers) : sans lui, deux touchers à moins
+     de ~0,22 s faisaient un DOUBLE-TOUCHER pour iOS, qui envoyait le second clic sur la case du PREMIER — elle se recochait ou se
+     redécochait aussitôt, et la ligne visée ne bougeait pas (5 touchers rapides, 1 seul retenu). Avec lui, la vidéo de contrôle
+     (v1359) : tous les touchers espacés de plus de 0,19 s retenus, 2 sur 7 encore détournés en dessous. Ne pas le retirer.
+     Lire tout le toucher côté app (cocher au pointerup, avaler le clic d'iOS) a été REFUSÉ par l'utilisateur (10/12/2026) : ça
+     remplacerait le chemin de toutes les cases, et un raté de notre part cocherait la mauvaise ligne sans que ça se voie. Le
+     résidu est rattrapé au cas par cas, seulement quand iOS se trompe : `poserRattrapageToucher` dans checking.js. */
 }
 /* Mode "Gestion des dates" : le drag & drop est désactivé, on retire
    donc le cursor:grab pour ne pas suggérer une interaction qui n'existe plus. */
@@ -5060,8 +5071,10 @@ button.stat-card {
   padding: 22px 14px; text-align: center; font-size: 12px; color: var(--text-muted);
 }
 .ops-all-done-big { font-size: 15px; font-weight: 600; color: var(--success-fonce); margin-bottom: 4px; }
-/* Fondu de disparition au pointage en mode masqué */
-.tx-row.fading, .tx-composite-wrap.fading { opacity: 0; transition: opacity 0.35s ease; }
+/* Départ d'une ligne pointée en mode masqué (03/12/2026, `etapesDepartLigne`) : après 1 s, la ligne s'efface en 0,2 s ; sa
+   place se referme ensuite en 0,25 s, les lignes du dessous remontant d'un bloc (10/12/2026, `remonterDUnBloc`, checking.js).
+   Remplace le fondu immédiat de 0,35 s. */
+.tx-row.depart-efface, .tx-composite-wrap.depart-efface { opacity: 0; transition: opacity 0.2s ease; }
 
 /* ============================================================
    PROJECTION EXPLIQUÉE (v517 — maquette Mockup-Quatuor-Confort).

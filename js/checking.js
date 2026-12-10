@@ -1718,11 +1718,89 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
   const lignesAffichees = items.filter(it => !hideActive || !it.pointed).length;
   useEffect(() => { noterPageSquelette('checking', { lignes: lignesAffichees, masque: hideActive }); }, [lignesAffichees, hideActive]);
 
-  // Pointage pendant le masquage : la ligne reste rendue ~380ms avec un
-  // fondu avant de disparaître (feedback « c'est fait »).
-  const [fading, setFading] = useState(() => new Set());
-  const fadeTimers = useRef({});
-  useEffect(() => () => { Object.values(fadeTimers.current).forEach(clearTimeout); }, []);
+  // Pointage pendant le masquage (03/12/2026) : la ligne ne part pas tout de suite — 1 s entière et décochable, puis fondu,
+  // puis sa place se referme (`etapesDepartLigne`, utils.js). `depart` : id → 'tenue' | 'sortie' | 'repli' ; une ligne
+  // pointée reste rendue tant qu'elle y figure. Avant : un fondu immédiat de 380 ms (Set `fading`).
+  // Le repli se fait « d'un bloc » (10/12/2026, `remonterDUnBloc`) : UN SEUL à la fois — `repliActif` garde les déplacements
+  // posés, à effacer dans l'image où la ligne est retirée ; une ligne qui arrive au repli pendant un autre attend son tour
+  // (`enAttenteDeRepli`, au plus 0,25 s, déjà effacée). Sinon deux décalages se cumuleraient sur les mêmes lignes.
+  const [depart, setDepart] = useState(() => new Map());
+  const departTimers = useRef({});
+  const listeRef = useRef(null);
+  useEffect(() => { poserRattrapageToucher(); }, []); // le toucher détourné par iOS (cf. poserRattrapageToucher)
+  const repliActif = useRef(null);
+  const enAttenteDeRepli = useRef([]);
+  // Rien ne bouge tant qu'on pointe (10/12/2026, `resteAvantRepli` dans utils.js pour le pourquoi). Chaque geste de pointage
+  // relance la seconde des lignes encore « tenues » (elles restent visibles et décochables), et aucun repli ne commence avant
+  // PAUSE_AVANT_REPLI_MS sans geste. Une ligne déjà en fondu garde sa place, effacée, jusqu'à la pause.
+  const PAUSE_AVANT_REPLI_MS = 1000;
+  const tenues = useRef(new Map());          // id → { suivante, ms } des lignes encore dans leur seconde
+  const dernierPointage = useRef(-Infinity); // performance.now() du dernier geste de pointage en mode masqué
+  const noterPointage = () => {
+    dernierPointage.current = performance.now();
+    tenues.current.forEach((t, id) => {
+      clearTimeout(departTimers.current[id]);
+      departTimers.current[id] = setTimeout(t.suivante, t.ms);
+    });
+  };
+  const arreterLeRepli = () => {
+    if (repliActif.current) effacerDecalages(repliActif.current.poses);
+    repliActif.current = null;
+    enAttenteDeRepli.current = [];
+    tenues.current.clear();
+  };
+  useEffect(() => () => { Object.values(departTimers.current).forEach(clearTimeout); arreterLeRepli(); }, []);
+  const poserPhase = (id, phase) => setDepart(prev => {
+    const n = new Map(prev);
+    if (phase) n.set(id, phase); else n.delete(id);
+    return n;
+  });
+  const elementDeLigne = (id) => {
+    const cible = listeRef.current && listeRef.current.querySelector(`[data-locate="op-${id}"]`);
+    return cible ? (cible.closest('.tx-composite-wrap') || cible) : null;
+  };
+  const lancerDepart = (id) => {
+    const reduit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const etapes = etapesDepartLigne(reduit);
+    let i = 0;
+    const suivante = () => {
+      // Ce qui fait bouger la liste attend la fin de la rafale : le repli, ou le retrait direct si « Réduire les animations ».
+      const bouge = i < etapes.length ? etapes[i].phase === 'repli' : reduit;
+      const reste = bouge ? resteAvantRepli(dernierPointage.current, performance.now(), PAUSE_AVANT_REPLI_MS) : 0;
+      if (reste > 0) { departTimers.current[id] = setTimeout(suivante, reste); return; }
+      if (i >= etapes.length) { delete departTimers.current[id]; tenues.current.delete(id); poserPhase(id, null); return; }
+      if (etapes[i].phase === 'repli' && repliActif.current) { enAttenteDeRepli.current.push(suivante); return; }
+      const { phase, ms } = etapes[i++];
+      if (phase === 'tenue') tenues.current.set(id, { suivante, ms }); else tenues.current.delete(id);
+      poserPhase(id, phase);
+      if (phase === 'repli') {
+        const el = elementDeLigne(id);
+        repliActif.current = { id, poses: el ? remonterDUnBloc(el, ms) : [] };
+      }
+      departTimers.current[id] = setTimeout(suivante, ms);
+    };
+    clearTimeout(departTimers.current[id]);
+    suivante();
+  };
+  const annulerDepart = (id) => { clearTimeout(departTimers.current[id]); delete departTimers.current[id]; tenues.current.delete(id); poserPhase(id, null); };
+  // Fin d'un repli : la ligne vient d'être retirée (commit React) — les déplacements s'effacent AVANT que l'image soit peinte,
+  // donc rien ne bouge à l'écran. Puis le repli suivant, s'il attendait : il mesure la page telle qu'elle est maintenant.
+  useLayoutEffect(() => {
+    const r = repliActif.current;
+    if (!r || depart.has(r.id)) return;
+    effacerDecalages(r.poses);
+    repliActif.current = null;
+    const suivant = enAttenteDeRepli.current.shift();
+    if (suivant) suivant();
+  }, [depart]);
+  // L'œil rouvert (ou le mois figé) pendant un départ : tout s'arrête, et ce qui avait commencé à remonter reprend sa place.
+  useLayoutEffect(() => {
+    if (hideActive) return;
+    Object.keys(departTimers.current).forEach(id => clearTimeout(departTimers.current[id]));
+    departTimers.current = {};
+    arreterLeRepli();
+    setDepart(prev => (prev.size ? new Map() : prev));
+  }, [hideActive]);
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null); // item en cours d'édition (null = création)
@@ -1745,12 +1823,13 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
 
   const updateItem = (idx, patch) => {
     const it = items[idx];
-    if (hideActive && it && patch.pointed === true && !it.pointed) {
-      setFading(prev => { const n = new Set(prev); n.add(it.id); return n; });
-      clearTimeout(fadeTimers.current[it.id]);
-      fadeTimers.current[it.id] = setTimeout(() => {
-        setFading(prev => { const n = new Set(prev); n.delete(it.id); return n; });
-      }, 380);
+    if (hideActive && it && 'pointed' in patch) {
+      const phase = depart.get(it.id);
+      // En train de partir (fondu ou repli) : le geste n'a plus d'effet — la ligne ne revient pas à mi-chemin.
+      if (phase && phase !== 'tenue') return;
+      noterPointage(); // un geste de pointage : rien ne se replie avant la pause
+      if (patch.pointed === true && !it.pointed) lancerDepart(it.id);
+      else if (patch.pointed === false && phase === 'tenue') annulerDepart(it.id);
     }
     onChange(items.map((x, i) => i === idx ? { ...x, ...patch } : x));
   };
@@ -1915,9 +1994,9 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
         )}
         </div>
       </div>
-      <div className="tx-list" style={{ '--amt-w': amountColVar(items) }}>
+      <div className="tx-list" ref={listeRef} style={{ '--amt-w': amountColVar(items) }}>
         {(datesMode ? sortItemsBySortKey(items, (it) => it.date || '') : items)
-          .filter(item => !hideActive || !item.pointed || fading.has(item.id))
+          .filter(item => !hideActive || !item.pointed || depart.has(item.id))
           .map((item) => {
           const idx = items.findIndex(x => x.id === item.id);
           const disp = getCheckingOpDisplay(item);
@@ -1935,7 +2014,7 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
                 onDrop={onDrop}
                 datesMode={datesMode}
                 noDrag={noDrag}
-                fading={fading.has(item.id)}
+                partant={hideActive && (depart.get(item.id) === 'sortie' || depart.get(item.id) === 'repli')}
                 mKey={mKey}
               />
             );
@@ -1955,7 +2034,7 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
               onDrop={onDrop}
               datesMode={datesMode}
               noDrag={noDrag}
-              fading={fading.has(item.id)}
+              partant={hideActive && (depart.get(item.id) === 'sortie' || depart.get(item.id) === 'repli')}
               mKey={mKey}
             />
           );
@@ -1965,7 +2044,7 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
         )}
         {/* Tout est pointé : la liste masquée ne devient jamais un vide
             inquiétant (v509). */}
-        {items.length > 0 && hideActive && items.every(it => it.pointed) && fading.size === 0 && (
+        {items.length > 0 && hideActive && items.every(it => it.pointed) && depart.size === 0 && (
           <div className="ops-all-done">
             <div className="ops-all-done-big">✓ Tout est pointé</div>
             {pointedCount} ligne{pointedCount > 1 ? 's' : ''} masquée{pointedCount > 1 ? 's' : ''} — la pastille en haut les affiche.
@@ -2339,7 +2418,128 @@ function OperationForm({ initial, onSubmit, onDelete, trEnabled, hasGlobalTRRefu
 // Plus d'ouverture de la modification au clic / toucher du libellé (15/11/2026, décision de l'utilisateur : « il y a un bouton
 // crayon, ce n'est pas pour rien ») — elle datait de la v1140, quand la ligne n'avait plus de crayon. Seul le crayon modifie.
 
-function SimpleTxRow({ item, variant, scope, list, index, onUpdate, onRemove, onEdit, onDrop, datesMode, mKey, noDrag = false, fading = false }) {
+// RATTRAPAGE DU TOUCHER DÉTOURNÉ PAR iOS (10/12/2026). Quand on pointe très vite, iOS envoie parfois le clic d'un toucher sur
+// la case du toucher PRÉCÉDENT : elle se recoche ou se redécoche, et la case visée ne bouge pas. Vu avec un témoin dans trois
+// vidéos iPhone (anneaux violets) ; `touch-action: manipulation` (styles.css, `.tx-check-hit`) l'a rendu rare, pas nul.
+// On NE remplace PAS le clic d'iOS — refusé par l'utilisateur : un raté de notre part cocherait la mauvaise ligne sans que ça se
+// voie. On n'agit que dans le cas d'erreur, reconnaissable à coup sûr :
+//   - le doigt s'est posé ET levé sur une case B, sans glisser (> 10 px) ni être repris par un défilement (pointercancel) ;
+//   - le clic arrive sur une AUTRE case A, celle qui vient de recevoir le clic précédent, moins de 0,5 s avant.
+// Alors ce clic est avalé et rejoué sur B : il passe par React et par le verrou du mois figé, comme un vrai clic. Hors de ce cas,
+// rien ne change (souris, clavier, défilement, toucher hors d'une case, double toucher sur la même case). Hors de React à dessein :
+// un écouteur posé une fois sur `document`, en capture, AVANT la racine de React.
+// Vu sur l'iPhone avec un témoin (DEV v1361-v1362, retiré en v1363) : cinq clics détournés en deux vidéos, tous rattrapés.
+const RATTRAPAGE = { pose: false, toucher: null, dernierClic: null, rejeu: false };
+const RATTRAPAGE_FENETRE_MS = 500;
+const RATTRAPAGE_GLISSE_PX = 10;
+function caseDuToucher(cible) { return cible && cible.closest ? cible.closest('.tx-check-hit') : null; }
+function poserRattrapageToucher() {
+  if (RATTRAPAGE.pose || typeof document === 'undefined') return;
+  RATTRAPAGE.pose = true;
+  document.addEventListener('pointerdown', (e) => {
+    RATTRAPAGE.toucher = e.pointerType !== 'touch' ? null
+      : { id: e.pointerId, x: e.clientX, y: e.clientY, cible: caseDuToucher(e.target), leve: false, annule: false, servi: false, rejoue: false };
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    const t = RATTRAPAGE.toucher;
+    if (t && t.id === e.pointerId && Math.hypot(e.clientX - t.x, e.clientY - t.y) > RATTRAPAGE_GLISSE_PX) t.annule = true;
+  }, true);
+  document.addEventListener('pointercancel', (e) => {
+    const t = RATTRAPAGE.toucher;
+    if (t && t.id === e.pointerId) t.annule = true;
+  }, true);
+  document.addEventListener('pointerup', (e) => {
+    const t = RATTRAPAGE.toucher;
+    if (!t || t.id !== e.pointerId || t.annule || !t.cible) return;
+    t.leve = true;
+  }, true);
+  document.addEventListener('click', (e) => {
+    const h = caseDuToucher(e.target);
+    if (!h || RATTRAPAGE.rejeu) return;
+    const t = RATTRAPAGE.toucher, d = RATTRAPAGE.dernierClic;
+    if (t && t.leve && !t.annule && !t.servi && t.cible && t.cible !== h && t.cible.isConnected
+        && d && d.el === h && e.timeStamp - d.t < RATTRAPAGE_FENETRE_MS) {
+      e.preventDefault();
+      e.stopPropagation();
+      t.servi = true;
+      t.rejoue = true;
+      RATTRAPAGE.rejeu = true;
+      try { t.cible.click(); } finally { RATTRAPAGE.rejeu = false; }
+      RATTRAPAGE.dernierClic = { el: t.cible, t: e.timeStamp };
+      return;
+    }
+    // Si iOS envoyait EN PLUS le vrai clic sur B après le rejeu, il basculerait B une seconde fois : on l'avale.
+    if (t && t.rejoue && h === t.cible) { e.preventDefault(); e.stopPropagation(); return; }
+    if (t && h === t.cible) t.servi = true;
+    RATTRAPAGE.dernierClic = { el: h, t: e.timeStamp };
+  }, true);
+}
+
+// LE REPLI « D'UN BLOC » d'une ligne qui part (10/12/2026, `decalagesDuRepli` dans utils.js pour le pourquoi). La ligne, déjà
+// effacée, garde sa place ; ce qui la suit remonte de sa hauteur RÉELLE (une ligne composée ouverte est plus haute qu'une ligne
+// simple) — ou, page défilée jusqu'en bas, ce qui la précède descend. Seul `transform` change pendant les 0,25 s : la page n'est
+// pas recalculée à chaque image, c'est ce qui manquait à l'iPhone en mode économie d'énergie.
+// Ce qui se déplace : à chaque niveau, de la ligne jusqu'à ce qui fait défiler la page, les voisins d'avant ou d'après. Ce qui
+// défile n'est pas le même partout (mesuré le 10/12/2026) : `html` à l'ordinateur, `main.main-container` au téléphone. Jamais un élément `fixed`,
+// `sticky` ou `absolute` (la barre du bas, une fenêtre, un en-tête collé ne suivent pas le défilement), ni un voisin qui en
+// CONTIENT un : un `transform` ferait de lui leur repère et les emporterait. Styles posés hors de React, gardés pour être rendus
+// tels quels par `effacerDecalages`. Renvoie [{ el, dy, transform, transition }].
+function hauteurDansLeFlux(el) {
+  const r = el.getBoundingClientRect();
+  const suivant = el.nextElementSibling;
+  if (suivant) return suivant.getBoundingClientRect().top - r.top;
+  const cs = getComputedStyle(el);
+  return r.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+}
+function horsDuFlux(el) {
+  const cs = getComputedStyle(el);
+  return cs.display === 'none' || cs.position === 'fixed' || cs.position === 'sticky' || cs.position === 'absolute';
+}
+function contientUnFixe(el) {
+  const tous = el.getElementsByTagName('*');
+  for (let i = 0; i < tous.length; i++) {
+    const p = getComputedStyle(tous[i]).position;
+    if (p === 'fixed' || p === 'sticky') return true;
+  }
+  return false;
+}
+function defileurDe(el) {
+  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowY;
+    if (o === 'auto' || o === 'scroll') return n;
+  }
+  return document.scrollingElement || document.documentElement;
+}
+function remonterDUnBloc(el, ms) {
+  const page = defileurDe(el);
+  const { dessus, dessous } = decalagesDuRepli(hauteurDansLeFlux(el), page.scrollTop, page.scrollHeight - page.scrollTop - page.clientHeight);
+  const poses = [];
+  for (let n = el; n !== page && n.parentElement; n = n.parentElement) {
+    let apres = false;
+    for (let v = n.parentElement.firstElementChild; v; v = v.nextElementSibling) {
+      if (v === n) { apres = true; continue; }
+      const dy = apres ? dessous : dessus;
+      if (!dy || horsDuFlux(v)) continue;
+      // Les lignes de la liste n'ont ni fenêtre ni barre : pas besoin d'y chercher (une liste longue = beaucoup d'éléments).
+      if (n !== el && contientUnFixe(v)) continue;
+      poses.push({ el: v, dy, transform: v.style.transform, transition: v.style.transition });
+    }
+  }
+  poses.forEach(p => { p.el.style.transition = 'none'; p.el.style.transform = 'translateY(0px)'; });
+  void el.offsetHeight; // fixe le point de départ avant la transition
+  poses.forEach(p => { p.el.style.transition = `transform ${ms}ms ease`; p.el.style.transform = `translateY(${p.dy}px)`; });
+  return poses;
+}
+// Rend à chacun son style d'avant, SANS animation (`transition: none` le temps d'un recalcul) : appelé dans l'image où la ligne
+// est retirée, il compense exactement le retrait.
+function effacerDecalages(poses) {
+  if (!poses || !poses.length) return;
+  poses.forEach(p => { p.el.style.transition = 'none'; p.el.style.transform = p.transform; });
+  void document.documentElement.offsetHeight;
+  poses.forEach(p => { p.el.style.transition = p.transition; });
+}
+
+function SimpleTxRow({ item, variant, scope, list, index, onUpdate, onRemove, onEdit, onDrop, datesMode, mKey, noDrag = false, partant = false }) {
   // En mode dates OU mois figé (noDrag, v489) : pas de drag handle ni de
   // drop target — plus d'attribut draggable, de curseur de prise ni
   // d'info-bulle « Glisser pour réorganiser ».
@@ -2350,7 +2550,7 @@ function SimpleTxRow({ item, variant, scope, list, index, onUpdate, onRemove, on
   const handleRef = dndOff ? null : dragRef;
   const labelText = (item.label || '').trim();
   return (
-    <div ref={rowRef} data-locate={`op-${item.id}`} className={`tx-row ${onEdit ? 'with-edit' : ''} ${item.pointed ? '' : 'unpointed'} ${item.isTRRefund ? 'auto' : ''} ${fading ? 'fading' : ''}`}>
+    <div ref={rowRef} data-locate={`op-${item.id}`} className={`tx-row ${onEdit ? 'with-edit' : ''} ${item.pointed ? '' : 'unpointed'} ${item.isTRRefund ? 'auto' : ''} ${partant ? 'depart-efface' : ''}`}>
       <span ref={handleRef} className={`tx-icon tx-grip ${variant} ${dndOff ? 'no-drag' : ''}`} title={dndOff ? '' : 'Glisser pour réorganiser'}><Icon name="poignee" size={14} /></span>
       {/* Zone de tap élargie (v538, idée 10) : toute la hauteur de la
           colonne, sans déborder sur la poignée — plus facile au pouce. */}
@@ -2387,7 +2587,7 @@ function SimpleTxRow({ item, variant, scope, list, index, onUpdate, onRemove, on
   );
 }
 
-function CompositeTxRow({ item, variant, scope, list, index, expanded, onToggle, onUpdate, onRemove, onEdit, onDrop, datesMode, mKey, noDrag = false, fading = false }) {
+function CompositeTxRow({ item, variant, scope, list, index, expanded, onToggle, onUpdate, onRemove, onEdit, onDrop, datesMode, mKey, noDrag = false, partant = false }) {
   const total = r2((item.components || []).reduce((s, c) => s + (c.amount || 0), 0));
   // Sync amount si drift
   useEffect(() => {
@@ -2403,7 +2603,7 @@ function CompositeTxRow({ item, variant, scope, list, index, expanded, onToggle,
 
   const labelText = (item.label || '').trim();
   return (
-    <div className={`tx-composite-wrap ${expanded ? 'expanded' : ''} ${item.pointed ? '' : 'unpointed'} ${fading ? 'fading' : ''}`}>
+    <div className={`tx-composite-wrap ${expanded ? 'expanded' : ''} ${item.pointed ? '' : 'unpointed'} ${partant ? 'depart-efface' : ''}`}>
       <div ref={rowRef} data-locate={`op-${item.id}`} className={`tx-row composite-row ${onEdit ? 'with-edit' : ''} ${item.pointed ? '' : 'unpointed'}`}>
         <span ref={handleRef} className={`tx-icon tx-grip ${variant || 'expense'} ${dndOff ? 'no-drag' : ''}`} title={dndOff ? '' : 'Glisser pour réorganiser'}><Icon name="poignee" size={14} /></span>
         <div className="tx-check-hit" onClick={() => onUpdate({ pointed: !item.pointed })} title={item.pointed ? 'Pointé' : 'Prévisionnel'}>

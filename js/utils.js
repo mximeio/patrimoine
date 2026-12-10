@@ -475,6 +475,44 @@ function consumeOpen(type) {
   return null;
 }
 
+// LE DÉPART D'UNE LIGNE POINTÉE quand les pointées sont masquées (03/12/2026, maquette `_maquettes/Mockup-Coche-Delai/`, choix
+// de l'utilisateur : « 1 s », puis « Fondu + repli »). La ligne reste entière 1 s, coche visible — un second toucher la décoche —,
+// s'efface en 0,2 s, puis sa place se referme en 0,25 s. Avant : fondu dès le toucher et disparition à 0,38 s, la coche à peine
+// vue et la ligne suivante remontant sous le doigt. « Réduire les animations » : 1 s, puis la ligne disparaît d'un coup.
+// Pure : les étapes et leur durée, jouées par `OpsSection` (checking.js).
+function etapesDepartLigne(reduit) {
+  return reduit
+    ? [{ phase: 'tenue', ms: 1000 }]
+    : [{ phase: 'tenue', ms: 1000 }, { phase: 'sortie', ms: 200 }, { phase: 'repli', ms: 250 }];
+}
+
+// ATTENDRE LA FIN DE LA RAFALE (10/12/2026, vidéo iPhone de la DEV v1361, choix de l'utilisateur). En pointant vite, du bas
+// vers le haut, page défilée jusqu'en bas, chaque repli faisait descendre les lignes du dessus : la liste bougeait sous le doigt
+// pendant toute la rafale, et un toucher est tombé entre deux cases. Désormais rien ne se replie tant qu'on pointe : il faut
+// `pause` ms sans geste de pointage. Renvoie ce qu'il reste à attendre, en ms (0 = on peut replier). Pure.
+function resteAvantRepli(dernierPointage, maintenant, pause) {
+  const reste = (dernierPointage || 0) + (pause || 0) - (maintenant || 0);
+  return reste > 0 ? reste : 0;
+}
+
+// LE REPLI « D'UN BLOC » (10/12/2026, option 2 du rang 5, choix de l'utilisateur). Le repli de la v1350 animait la HAUTEUR de la
+// ligne : la page se recalcule à chaque image, et l'iPhone en mode économie d'énergie tombait à 30 images/s (vidéo du 03/12/2026).
+// Ici la ligne effacée garde sa place, et ce qui l'entoure se DÉPLACE (`transform`, calculé à part du dessin de la page) ; à la fin,
+// la ligne est retirée et les déplacements effacés dans la même image, donc rien ne bouge à l'écran.
+// Ce que fait le retrait d'une ligne de `hauteur` px : la page raccourcit d'autant. Si elle ne peut plus défiler aussi bas,
+// le navigateur la remonte (`descendu` = de combien on a défilé, `resteSous` = ce qui reste à défiler sous l'écran) : alors ce qui
+// est AU-DESSUS de la ligne descend à l'écran, au lieu que ce qui est dessous remonte. Renvoie les deux déplacements, en px :
+// `dessus` (≥ 0) pour ce qui précède la ligne, `dessous` (≤ 0) pour ce qui la suit. Pure.
+// ⚠️ Moins de 2 px, on ne bouge rien (vidéo iPhone du 10/12/2026, DEV v1355) : sur une page qui ne défilait pas, le dessus
+// descendait d'un point pendant le repli puis remontait d'un coup à la fin — un reste de défilement d'un point, que l'iPhone ne
+// ramène pas quand la page raccourcit.
+function decalagesDuRepli(hauteur, descendu, resteSous) {
+  const h = Math.max(0, hauteur || 0);
+  let ramene = Math.max(0, Math.min(h - Math.max(0, resteSous || 0), Math.max(0, descendu || 0)));
+  if (ramene < 2) ramene = 0;
+  return { dessus: ramene, dessous: (ramene - h) || 0 }; // `|| 0` : pas de -0
+}
+
 // Libellé du module Compte courant : pluriel si toggle multi-comptes activé.
 function checkingModuleLabel(profile) {
   return profile?.modulesEnabled?.multiCheckingAccounts ? 'Comptes courants' : 'Compte courant';
