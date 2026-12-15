@@ -37,7 +37,7 @@
        ============================================================ -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
-    script-src 'self' https://unpkg.com https://www.gstatic.com 'sha256-yPuM7RuD9GGnOgZBIJ/pTUIsl3RMPgOnnolzDAR36nE=' 'sha256-LQQRAwMBhpob2xH4RomBl1mVXeCIU8aUy2vQQeRG4Sw=';
+    script-src 'self' https://unpkg.com https://www.gstatic.com 'sha256-B7LPpm93iGISpMY4i9E4TdLLr31+5ffBRguxhJxC91s=' 'sha256-LQQRAwMBhpob2xH4RomBl1mVXeCIU8aUy2vQQeRG4Sw=';
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src https://fonts.gstatic.com;
     img-src 'self' data:;
@@ -80,7 +80,8 @@
        Sélection DYNAMIQUE : sous /patrimoine-dev/ (dépôt GitHub Pages de
        test) ou en localhost, on charge manifest-dev.json ("Patrimoine DEV")
        pour distinguer les deux PWA installées sur l'écran d'accueil.
-       Même critère pathname que le switch Firebase de config.js. -->
+       Même critère que le switch Firebase de config.js : chemin sur GitHub
+       Pages, nom de domaine sur Firebase Hosting. -->
   <!-- Version de build — PLACEHOLDER réécrit par le workflow GitHub à chaque
        publication (VERSION_BASE + n° de run), comme tous les `?v=` de ce
        fichier et de sw.js. Ne pas la maintenir à la main.
@@ -105,7 +106,8 @@
       window.APP_BUILD = v.replace('?v=', 'v');
       var isDev = location.pathname.indexOf('/patrimoine-dev') === 0
                || location.hostname === 'localhost'
-               || location.hostname === '127.0.0.1';
+               || location.hostname === '127.0.0.1'
+               || /^patrimoine-dev-79e27(--[a-z0-9-]+)?\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
       var link = document.createElement('link');
       link.rel = 'manifest';
       link.href = (isDev ? 'manifest-dev.json' : 'manifest.json') + v;

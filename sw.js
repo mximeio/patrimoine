@@ -25,14 +25,14 @@
    toujours pouvoir détecter une nouvelle version).
    ============================================================ */
 
-const VERSION = '?v=614'.replace('?v=', 'v'); // placeholder, réécrit par le workflow
+const BUILD = '?v=614'; // placeholder, réécrit par le workflow
+const VERSION = BUILD.replace('?v=', 'v');
 const CACHE = 'patrimoine-' + VERSION;
 const RUNTIME = 'patrimoine-runtime-' + VERSION;
 
 // --- Coquille de l'app (même origine) — URLs identiques à index.html ---
+// index.html est mis en cache à part, à l'installation (cf. `install`).
 const APP_SHELL = [
-  './',
-  'index.html',
   'styles.css?v=614',
   'manifest.json?v=614',
   'manifest-dev.json?v=614',
@@ -88,6 +88,14 @@ self.addEventListener('install', (event) => {
   // l'utilisateur choisisse « Recharger » (ou le prochain démarrage).
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
+    // La page d'abord, et demandée au SERVEUR (`reload`) : le cache du navigateur peut en garder une ancienne (10 min sur GitHub
+    // Pages). C'est elle qui ouvre l'app et qui porte les `?v=` des autres fichiers : si elle n'est pas de CETTE version,
+    // l'installation échoue, l'ancienne version reste en place, et le navigateur retentera.
+    const page = await fetch('index.html', { cache: 'reload' });
+    if (!page.ok || (await page.clone().text()).indexOf('content="' + BUILD + '"') === -1) {
+      throw new Error('index.html absent ou d\'une autre version que ' + VERSION);
+    }
+    await cache.put('index.html', page);
     await cache.addAll(APP_SHELL);
     await Promise.all(CDN.map(async (url) => {
       const resp = await fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -126,19 +134,26 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
   if (PASSTHROUGH_HOSTS.indexOf(url.hostname) !== -1) return;
+  // Firebase Hosting réserve `/__/` sur chaque site (page « Mot de passe
+  // oublié » : /__/auth/action). Le site y est servi à la RACINE, donc ce
+  // service worker la verrait passer et la rangerait à la place de l'app.
+  if (url.origin === self.location.origin && url.pathname.indexOf('/__/') === 0) return;
 
-  // Navigation (démarrage de la PWA) : RÉSEAU d'abord — index.html n'est
-  // pas versionné, c'est lui qui porte les ?v= des autres — puis cache si hors ligne.
+  // Ouverture de l'app : COPIE LOCALE d'abord (15/12/2026). Elle passait par le réseau, sans limite de temps : au retour du réseau
+  // après le mode avion, la demande restait en suspens et l'écran vide. La copie est celle de CETTE version, posée à
+  // l'installation et jamais remplacée ensuite : page et fichiers `?v=` vont toujours ensemble.
+  // Une nouvelle version arrive par le service worker suivant (bandeau « Nouvelle version disponible »), plus par cette page.
+  // Toute autre adresse du site va au réseau, et retombe sur l'app si le réseau manque.
   if (req.mode === 'navigate') {
+    const racine = new URL('./', self.location).pathname;
+    const ouvreLApp = url.origin === self.location.origin && (url.pathname === racine || url.pathname === racine + 'index.html');
     event.respondWith((async () => {
+      const page = await (await caches.open(CACHE)).match('index.html');
+      if (ouvreLApp && page) return page;
       try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(CACHE);
-        cache.put('index.html', fresh.clone());
-        return fresh;
+        return await fetch(req);
       } catch (e) {
-        const cached = await caches.match('index.html');
-        return cached || Response.error();
+        return page || Response.error();
       }
     })());
     return;

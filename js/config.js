@@ -544,7 +544,12 @@ function pastilleVisible(env) {
 //     ⚠️ Le hostname est le MÊME que la prod (pages de projet GitHub) :
 //     c'est donc le PATHNAME qui fait foi ici. Sans cette règle, le site
 //     de dev taperait silencieusement dans les données réelles.
+//   - patrimoine-dev-79e27.web.app (et .firebaseapp.com, et les canaux
+//     d'aperçu) → projet de DEV : l'adresse propre de DEV sur Firebase
+//     Hosting. Là, c'est le NOM DE DOMAINE qui fait foi.
 //   - tout le reste (mximeio.github.io, etc.) → projet de PROD
+//  ⚠️ Même règle dans le premier script en ligne d'index.html (choix du
+//  manifest) : les deux changent ENSEMBLE, verrouillé par tests.js.
 // ============================================================
 
 const FIREBASE_CONFIG_PROD = {
@@ -571,7 +576,9 @@ const isLocalhost = window.location.hostname === 'localhost'
 // Dépôt GitHub Pages de dev : même hostname que la prod, mais servi sous
 // /patrimoine-dev/ → environnement de DEV.
 const isDevPages = window.location.pathname.startsWith('/patrimoine-dev');
-const isDev = isLocalhost || isDevPages;
+// Firebase Hosting de DEV : adresse entière comparée, jamais un simple « contient ».
+const isDevHosting = /^patrimoine-dev-79e27(--[a-z0-9-]+)?\.(web\.app|firebaseapp\.com)$/.test(window.location.hostname);
+const isDev = isLocalhost || isDevPages || isDevHosting;
 
 window.FIREBASE_CONFIG = isDev ? FIREBASE_CONFIG_DEV : FIREBASE_CONFIG_PROD;
 window.FIREBASE_ENV = isDev ? 'dev' : 'prod';

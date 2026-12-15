@@ -1718,87 +1718,67 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
   const lignesAffichees = items.filter(it => !hideActive || !it.pointed).length;
   useEffect(() => { noterPageSquelette('checking', { lignes: lignesAffichees, masque: hideActive }); }, [lignesAffichees, hideActive]);
 
-  // Pointage pendant le masquage (03/12/2026) : la ligne ne part pas tout de suite — 1 s entière et décochable, puis fondu,
-  // puis sa place se referme (`etapesDepartLigne`, utils.js). `depart` : id → 'tenue' | 'sortie' | 'repli' ; une ligne
-  // pointée reste rendue tant qu'elle y figure. Avant : un fondu immédiat de 380 ms (Set `fading`).
-  // Le repli se fait « d'un bloc » (10/12/2026, `remonterDUnBloc`) : UN SEUL à la fois — `repliActif` garde les déplacements
-  // posés, à effacer dans l'image où la ligne est retirée ; une ligne qui arrive au repli pendant un autre attend son tour
-  // (`enAttenteDeRepli`, au plus 0,25 s, déjà effacée). Sinon deux décalages se cumuleraient sur les mêmes lignes.
+  // Pointage pendant le masquage : les lignes pointées restent entières 1 s après le dernier geste, décochables, puis partent
+  // TOUTES ENSEMBLE : fondu, et un seul mouvement qui referme leurs places (`etapesDepartLigne`, utils.js). `depart` : id →
+  // 'tenue' | 'sortie' | 'repli' ; une ligne pointée reste rendue tant qu'elle y figure.
+  // DEUX minuteurs pour tout le groupe, jamais un par ligne (15/12/2026) : la pause, relancée par chaque geste, et l'enchaînement
+  // fondu → repli → retrait. Un geste pendant le fondu suspend le repli : la liste ne bouge pas sous le doigt, et les lignes déjà
+  // effacées partent avec les suivantes. Un repli commencé va au bout (0,42 s), bien avant la fin de la pause suivante (1 s).
   const [depart, setDepart] = useState(() => new Map());
-  const departTimers = useRef({});
+  const departRef = useRef(depart);
+  departRef.current = depart;
   const listeRef = useRef(null);
   useEffect(() => { poserRattrapageToucher(); }, []); // le toucher détourné par iOS (cf. poserRattrapageToucher)
-  const repliActif = useRef(null);
-  const enAttenteDeRepli = useRef([]);
-  // Rien ne bouge tant qu'on pointe (10/12/2026, `resteAvantRepli` dans utils.js pour le pourquoi). Chaque geste de pointage
-  // relance la seconde des lignes encore « tenues » (elles restent visibles et décochables), et aucun repli ne commence avant
-  // PAUSE_AVANT_REPLI_MS sans geste. Une ligne déjà en fondu garde sa place, effacée, jusqu'à la pause.
-  const PAUSE_AVANT_REPLI_MS = 1000;
-  const tenues = useRef(new Map());          // id → { suivante, ms } des lignes encore dans leur seconde
-  const dernierPointage = useRef(-Infinity); // performance.now() du dernier geste de pointage en mode masqué
-  const noterPointage = () => {
-    dernierPointage.current = performance.now();
-    tenues.current.forEach((t, id) => {
-      clearTimeout(departTimers.current[id]);
-      departTimers.current[id] = setTimeout(t.suivante, t.ms);
-    });
-  };
-  const arreterLeRepli = () => {
-    if (repliActif.current) effacerDecalages(repliActif.current.poses);
-    repliActif.current = null;
-    enAttenteDeRepli.current = [];
-    tenues.current.clear();
-  };
-  useEffect(() => () => { Object.values(departTimers.current).forEach(clearTimeout); arreterLeRepli(); }, []);
-  const poserPhase = (id, phase) => setDepart(prev => {
+  const minuteurPause = useRef(null);
+  const minuteurDepart = useRef(null);
+  const repliActif = useRef(null); // { ids, poses } : les déplacements posés, à effacer dans l'image où les lignes sont retirées
+  const poserPhase = (ids, phase) => setDepart(prev => {
     const n = new Map(prev);
-    if (phase) n.set(id, phase); else n.delete(id);
+    ids.forEach(id => { if (phase) n.set(id, phase); else n.delete(id); });
     return n;
   });
   const elementDeLigne = (id) => {
     const cible = listeRef.current && listeRef.current.querySelector(`[data-locate="op-${id}"]`);
     return cible ? (cible.closest('.tx-composite-wrap') || cible) : null;
   };
-  const lancerDepart = (id) => {
-    const reduit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const etapes = etapesDepartLigne(reduit);
-    let i = 0;
-    const suivante = () => {
-      // Ce qui fait bouger la liste attend la fin de la rafale : le repli, ou le retrait direct si « Réduire les animations ».
-      const bouge = i < etapes.length ? etapes[i].phase === 'repli' : reduit;
-      const reste = bouge ? resteAvantRepli(dernierPointage.current, performance.now(), PAUSE_AVANT_REPLI_MS) : 0;
-      if (reste > 0) { departTimers.current[id] = setTimeout(suivante, reste); return; }
-      if (i >= etapes.length) { delete departTimers.current[id]; tenues.current.delete(id); poserPhase(id, null); return; }
-      if (etapes[i].phase === 'repli' && repliActif.current) { enAttenteDeRepli.current.push(suivante); return; }
-      const { phase, ms } = etapes[i++];
-      if (phase === 'tenue') tenues.current.set(id, { suivante, ms }); else tenues.current.delete(id);
-      poserPhase(id, phase);
-      if (phase === 'repli') {
-        const el = elementDeLigne(id);
-        repliActif.current = { id, poses: el ? remonterDUnBloc(el, ms) : [] };
-      }
-      departTimers.current[id] = setTimeout(suivante, ms);
-    };
-    clearTimeout(departTimers.current[id]);
-    suivante();
+  const attendreLaPause = () => {
+    clearTimeout(minuteurPause.current);
+    minuteurPause.current = setTimeout(partir, etapesDepartLigne(false)[0].ms);
+    if (!repliActif.current) clearTimeout(minuteurDepart.current); // fondu en cours : le repli attend la pause
   };
-  const annulerDepart = (id) => { clearTimeout(departTimers.current[id]); delete departTimers.current[id]; tenues.current.delete(id); poserPhase(id, null); };
-  // Fin d'un repli : la ligne vient d'être retirée (commit React) — les déplacements s'effacent AVANT que l'image soit peinte,
-  // donc rien ne bouge à l'écran. Puis le repli suivant, s'il attendait : il mesure la page telle qu'elle est maintenant.
+  const partir = () => {
+    if (repliActif.current) { minuteurPause.current = setTimeout(partir, 50); return; }
+    const ids = [...departRef.current.keys()];
+    if (!ids.length) return;
+    const reduit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const [, fondu, repli] = etapesDepartLigne(reduit);
+    if (!fondu) { poserPhase(ids, null); return; }
+    poserPhase(ids, fondu.phase);
+    minuteurDepart.current = setTimeout(() => {
+      poserPhase(ids, repli.phase);
+      repliActif.current = { ids, poses: remonterDUnBloc(ids.map(elementDeLigne).filter(Boolean), repli.ms) };
+      minuteurDepart.current = setTimeout(() => poserPhase(ids, null), repli.ms);
+    }, fondu.ms);
+  };
+  const arreterLesDeparts = () => {
+    clearTimeout(minuteurPause.current);
+    clearTimeout(minuteurDepart.current);
+    if (repliActif.current) effacerDecalages(repliActif.current.poses);
+    repliActif.current = null;
+  };
+  useEffect(() => arreterLesDeparts, []);
+  // Fin du repli : les lignes viennent d'être retirées (commit React) — les déplacements s'effacent AVANT que l'image soit peinte,
+  // donc rien ne bouge à l'écran.
   useLayoutEffect(() => {
     const r = repliActif.current;
-    if (!r || depart.has(r.id)) return;
+    if (!r || r.ids.some(id => depart.has(id))) return;
     effacerDecalages(r.poses);
     repliActif.current = null;
-    const suivant = enAttenteDeRepli.current.shift();
-    if (suivant) suivant();
   }, [depart]);
   // L'œil rouvert (ou le mois figé) pendant un départ : tout s'arrête, et ce qui avait commencé à remonter reprend sa place.
   useLayoutEffect(() => {
     if (hideActive) return;
-    Object.keys(departTimers.current).forEach(id => clearTimeout(departTimers.current[id]));
-    departTimers.current = {};
-    arreterLeRepli();
+    arreterLesDeparts();
     setDepart(prev => (prev.size ? new Map() : prev));
   }, [hideActive]);
 
@@ -1827,9 +1807,9 @@ function OpsSection({ items, onChange, mKey, datesMode, trEnabled, trRefundAmoun
       const phase = depart.get(it.id);
       // En train de partir (fondu ou repli) : le geste n'a plus d'effet — la ligne ne revient pas à mi-chemin.
       if (phase && phase !== 'tenue') return;
-      noterPointage(); // un geste de pointage : rien ne se replie avant la pause
-      if (patch.pointed === true && !it.pointed) lancerDepart(it.id);
-      else if (patch.pointed === false && phase === 'tenue') annulerDepart(it.id);
+      attendreLaPause(); // un geste de pointage : rien ne part avant la pause
+      if (patch.pointed === true && !it.pointed) poserPhase([it.id], 'tenue');
+      else if (patch.pointed === false && phase === 'tenue') poserPhase([it.id], null);
     }
     onChange(items.map((x, i) => i === idx ? { ...x, ...patch } : x));
   };
@@ -2475,11 +2455,12 @@ function poserRattrapageToucher() {
   }, true);
 }
 
-// LE REPLI « D'UN BLOC » d'une ligne qui part (10/12/2026, `decalagesDuRepli` dans utils.js pour le pourquoi). La ligne, déjà
-// effacée, garde sa place ; ce qui la suit remonte de sa hauteur RÉELLE (une ligne composée ouverte est plus haute qu'une ligne
-// simple) — ou, page défilée jusqu'en bas, ce qui la précède descend. Seul `transform` change pendant les 0,25 s : la page n'est
-// pas recalculée à chaque image, c'est ce qui manquait à l'iPhone en mode économie d'énergie.
-// Ce qui se déplace : à chaque niveau, de la ligne jusqu'à ce qui fait défiler la page, les voisins d'avant ou d'après. Ce qui
+// LE REPLI « D'UN BLOC » des lignes qui partent (10/12/2026, `decalagesDuRepli` et `decalagesDuGroupe` dans utils.js pour le
+// pourquoi). Les lignes, presque effacées, gardent leur place ; chaque ligne qui reste remonte de la hauteur RÉELLE de tout ce qui
+// part au-dessus d'elle (une ligne composée ouverte est plus haute qu'une ligne simple) — ou, page défilée jusqu'en bas, c'est ce
+// qui précède qui descend. Toutes bougent ensemble, une seule fois (15/12/2026). Seul `transform` change : la page n'est pas
+// recalculée à chaque image, c'est ce qui manquait à l'iPhone en mode économie d'énergie.
+// Ce qui se déplace : les lignes, puis, à chaque niveau de la liste jusqu'à ce qui fait défiler la page, les voisins d'avant ou d'après. Ce qui
 // défile n'est pas le même partout (mesuré le 10/12/2026) : `html` à l'ordinateur, `main.main-container` au téléphone. Jamais un élément `fixed`,
 // `sticky` ou `absolute` (la barre du bas, une fenêtre, un en-tête collé ne suivent pas le défilement), ni un voisin qui en
 // CONTIENT un : un `transform` ferait de lui leur repère et les emporterait. Styles posés hors de React, gardés pour être rendus
@@ -2510,28 +2491,38 @@ function defileurDe(el) {
   }
   return document.scrollingElement || document.documentElement;
 }
-function remonterDUnBloc(el, ms) {
-  const page = defileurDe(el);
-  const { dessus, dessous } = decalagesDuRepli(hauteurDansLeFlux(el), page.scrollTop, page.scrollHeight - page.scrollTop - page.clientHeight);
+// Mouvement régulier plutôt que vif : plusieurs lignes parties d'un coup font un grand trajet, et l'iPhone en économie d'énergie
+// affiche moins d'images. Avec (.3, 0, .1, 1) en 0,34 s, cinq lignes faisaient 35 px entre deux images, contre 17 ici.
+const COURBE_REPLI = 'cubic-bezier(.3, .1, .4, 1)';
+function remonterDUnBloc(partantes, ms) {
+  if (!partantes.length) return [];
+  const liste = partantes[0].parentElement;
+  const page = defileurDe(liste);
   const poses = [];
-  for (let n = el; n !== page && n.parentElement; n = n.parentElement) {
+  const poser = (el, dy) => { if (dy) poses.push({ el, dy, transform: el.style.transform, transition: el.style.transition }); };
+  const lignes = [...liste.children].filter(v => !horsDuFlux(v));
+  const { lignes: decalages, dessus, dessous } = decalagesDuGroupe(
+    lignes.map(v => { const part = partantes.includes(v); return { part, h: part ? hauteurDansLeFlux(v) : 0 }; }),
+    page.scrollTop, page.scrollHeight - page.scrollTop - page.clientHeight);
+  // Les lignes de la liste n'ont ni fenêtre ni barre : pas besoin d'y chercher (une liste longue = beaucoup d'éléments).
+  lignes.forEach((v, i) => poser(v, decalages[i]));
+  for (let n = liste; n !== page && n.parentElement; n = n.parentElement) {
     let apres = false;
     for (let v = n.parentElement.firstElementChild; v; v = v.nextElementSibling) {
       if (v === n) { apres = true; continue; }
       const dy = apres ? dessous : dessus;
-      if (!dy || horsDuFlux(v)) continue;
-      // Les lignes de la liste n'ont ni fenêtre ni barre : pas besoin d'y chercher (une liste longue = beaucoup d'éléments).
-      if (n !== el && contientUnFixe(v)) continue;
-      poses.push({ el: v, dy, transform: v.style.transform, transition: v.style.transition });
+      if (!dy) continue;
+      if (horsDuFlux(v) || contientUnFixe(v)) continue;
+      poser(v, dy);
     }
   }
   poses.forEach(p => { p.el.style.transition = 'none'; p.el.style.transform = 'translateY(0px)'; });
-  void el.offsetHeight; // fixe le point de départ avant la transition
-  poses.forEach(p => { p.el.style.transition = `transform ${ms}ms ease`; p.el.style.transform = `translateY(${p.dy}px)`; });
+  void liste.offsetHeight; // fixe le point de départ avant la transition
+  poses.forEach(p => { p.el.style.transition = `transform ${ms}ms ${COURBE_REPLI}`; p.el.style.transform = `translateY(${p.dy}px)`; });
   return poses;
 }
-// Rend à chacun son style d'avant, SANS animation (`transition: none` le temps d'un recalcul) : appelé dans l'image où la ligne
-// est retirée, il compense exactement le retrait.
+// Rend à chacun son style d'avant, SANS animation (`transition: none` le temps d'un recalcul) : appelé dans l'image où les lignes
+// sont retirées, il compense exactement le retrait.
 function effacerDecalages(poses) {
   if (!poses || !poses.length) return;
   poses.forEach(p => { p.el.style.transition = 'none'; p.el.style.transform = p.transform; });

@@ -5071,10 +5071,9 @@ button.stat-card {
   padding: 22px 14px; text-align: center; font-size: 12px; color: var(--text-muted);
 }
 .ops-all-done-big { font-size: 15px; font-weight: 600; color: var(--success-fonce); margin-bottom: 4px; }
-/* Départ d'une ligne pointée en mode masqué (03/12/2026, `etapesDepartLigne`) : après 1 s, la ligne s'efface en 0,2 s ; sa
-   place se referme ensuite en 0,25 s, les lignes du dessous remontant d'un bloc (10/12/2026, `remonterDUnBloc`, checking.js).
-   Remplace le fondu immédiat de 0,35 s. */
-.tx-row.depart-efface, .tx-composite-wrap.depart-efface { opacity: 0; transition: opacity 0.2s ease; }
+/* Départ des lignes pointées en mode masqué (`etapesDepartLigne`, utils.js) : 1 s après le dernier geste, elles s'effacent toutes
+   en 0,16 s pendant que leurs places se referment en un seul mouvement (15/12/2026, `remonterDUnBloc`, checking.js). */
+.tx-row.depart-efface, .tx-composite-wrap.depart-efface { opacity: 0; transition: opacity 0.16s ease; }
 
 /* ============================================================
    PROJECTION EXPLIQUÉE (v517 — maquette Mockup-Quatuor-Confort).

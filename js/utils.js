@@ -475,24 +475,18 @@ function consumeOpen(type) {
   return null;
 }
 
-// LE DÉPART D'UNE LIGNE POINTÉE quand les pointées sont masquées (03/12/2026, maquette `_maquettes/Mockup-Coche-Delai/`, choix
-// de l'utilisateur : « 1 s », puis « Fondu + repli »). La ligne reste entière 1 s, coche visible — un second toucher la décoche —,
-// s'efface en 0,2 s, puis sa place se referme en 0,25 s. Avant : fondu dès le toucher et disparition à 0,38 s, la coche à peine
-// vue et la ligne suivante remontant sous le doigt. « Réduire les animations » : 1 s, puis la ligne disparaît d'un coup.
-// Pure : les étapes et leur durée, jouées par `OpsSection` (checking.js).
+// LE DÉPART DES LIGNES POINTÉES quand les pointées sont masquées. Elles restent entières 1 s après le DERNIER geste de pointage,
+// coche visible — un second toucher décoche —, puis partent toutes ensemble (15/12/2026, maquette « Départ groupé des lignes
+// cochées », choix « B · Enchaîné ») : fondu de 0,16 s (styles.css), et la liste se referme en UN mouvement de 0,42 s, qui commence
+// 0,09 s après le début du fondu, quand il est presque fini. Avant : fondu, puis un repli de 0,25 s PAR LIGNE, soit 1,48 s mesurées
+// et des arrêts visibles pour cinq lignes.
+// L'attente vaut pour toute la rafale (10/12/2026, vidéo iPhone de la DEV v1361) : la liste bougeait sous le doigt pendant qu'on
+// pointait, et un toucher est tombé entre deux cases.
+// « Réduire les animations » : 1 s, puis les lignes disparaissent d'un coup. Pure : les étapes et leur durée, jouées par `OpsSection`.
 function etapesDepartLigne(reduit) {
   return reduit
     ? [{ phase: 'tenue', ms: 1000 }]
-    : [{ phase: 'tenue', ms: 1000 }, { phase: 'sortie', ms: 200 }, { phase: 'repli', ms: 250 }];
-}
-
-// ATTENDRE LA FIN DE LA RAFALE (10/12/2026, vidéo iPhone de la DEV v1361, choix de l'utilisateur). En pointant vite, du bas
-// vers le haut, page défilée jusqu'en bas, chaque repli faisait descendre les lignes du dessus : la liste bougeait sous le doigt
-// pendant toute la rafale, et un toucher est tombé entre deux cases. Désormais rien ne se replie tant qu'on pointe : il faut
-// `pause` ms sans geste de pointage. Renvoie ce qu'il reste à attendre, en ms (0 = on peut replier). Pure.
-function resteAvantRepli(dernierPointage, maintenant, pause) {
-  const reste = (dernierPointage || 0) + (pause || 0) - (maintenant || 0);
-  return reste > 0 ? reste : 0;
+    : [{ phase: 'tenue', ms: 1000 }, { phase: 'sortie', ms: 90 }, { phase: 'repli', ms: 420 }];
 }
 
 // LE REPLI « D'UN BLOC » (10/12/2026, option 2 du rang 5, choix de l'utilisateur). Le repli de la v1350 animait la HAUTEUR de la
@@ -511,6 +505,21 @@ function decalagesDuRepli(hauteur, descendu, resteSous) {
   let ramene = Math.max(0, Math.min(h - Math.max(0, resteSous || 0), Math.max(0, descendu || 0)));
   if (ramene < 2) ramene = 0;
   return { dessus: ramene, dessous: (ramene - h) || 0 }; // `|| 0` : pas de -0
+}
+
+// Le même calcul quand PLUSIEURS lignes partent ensemble (15/12/2026). `suite` = les lignes de la liste, dans l'ordre : `h` leur
+// hauteur, `part` celles qui partent. Chaque ligne qui reste se déplace en une fois de tout ce qui part au-dessus d'elle, corrigé de
+// ce que la page est ramenée vers le haut. Une ligne qui part ne bouge pas : elle s'efface sur place. Renvoie `lignes` (un
+// déplacement par élément de `suite`), et `dessus` / `dessous` pour ce qui entoure la liste. Pure.
+function decalagesDuGroupe(suite, descendu, resteSous) {
+  const total = suite.reduce((s, l) => s + (l.part ? l.h : 0), 0);
+  const { dessus, dessous } = decalagesDuRepli(total, descendu, resteSous);
+  let parti = 0;
+  const lignes = suite.map(l => {
+    if (l.part) { parti += l.h; return 0; }
+    return (dessus - parti) || 0;
+  });
+  return { lignes, dessus, dessous };
 }
 
 // Libellé du module Compte courant : pluriel si toggle multi-comptes activé.
