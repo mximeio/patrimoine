@@ -3368,13 +3368,6 @@ button.stat-card {
 @keyframes sheetFadeOut { from { opacity: 1; } to { opacity: 0; } }
 .bottom-sheet.closing { animation: sheetDown 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 .sheet-backdrop.closing { animation: sheetFadeOut 0.4s ease forwards; } /* v525 */
-/* « SE POSE » (16/12/2026, choix de l'utilisateur sur maquette) — iPhone en économie d'énergie SEULEMENT (~30 images/s, détecté par
-   `rythmeEstLent`, utils.js ; classe posée à l'ouverture). La feuille apparaît à sa place, en fondu, et finit de grandir : 5 px au
-   plus entre deux images, contre 100 à 300 en montant du bas. La feuille « ⋯ » se ferme en fondu. Les fenêtres : plus bas, dans
-   « FENÊTRES EN FEUILLE ». En mode normal, rien ne change. */
-@keyframes sePose { from { transform: scale(0.96); } to { transform: scale(1); } }
-.bottom-sheet--pose { animation: fadeIn 0.15s ease, sePose 0.2s cubic-bezier(0, 0, 0.2, 1); }
-.bottom-sheet--pose.closing { animation: sheetFadeOut 0.16s ease forwards; }
 
 /* Assets rows */
 .asset-row {
@@ -4576,7 +4569,6 @@ button.stat-card {
     height: auto; max-height: none;
     animation: sheetUp 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   }
-  .modal-overlay--pose .modal { animation: fadeIn 0.15s ease, sePose 0.2s cubic-bezier(0, 0, 0.2, 1); } /* économie d'énergie : cf. « SE POSE » */
   .modal-overlay--pleine .modal-body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
   /* La POIGNÉE (lot 4) : visible seulement quand le contenu dépasse la feuille ; touchée ou tirée, elle agrandit ou réduit,
      jamais ne ferme. Zone de toucher élargie sans déplacer le dessin. L'en-tête sert aussi de prise (touch-action: none). */
@@ -4612,53 +4604,14 @@ button.stat-card {
 }
 
 /* ============================================================
-   iOS 27, PWA standalone, portrait : titre flou en haut de l'écran
+   APP INSTALLÉE, PORTRAIT : la page remonte de 6 px (16/12/2026, choix de l'utilisateur)
    ------------------------------------------------------------
-   Constat : sans rien de particulier, le titre placé à sa position
-   normale (padding-top de 10 px) apparaît flou/délavé par l'effet de
-   bord supérieur d'iOS 27.
-   Testé sur iPhone réel (iOS 27) :
-     • un vrai élément DOM position: fixed, opaque, collé en haut,
-       de 6 px ou plus → le flou disparaît ;
-     • le même en 3 px → le flou revient ;
-     • un pseudo-élément body::before équivalent → sans effet.
-   D'où `.ios-top-edge-probe` (index.html, juste après <body>) : un vrai
-   nœud, pas un pseudo-élément, et pas moins de 6 px. En fixed, il ne
-   prend aucune place dans le layout. Il remplace l'ancien dégagement
-   `max(..., 35px)` du titre, qui coûtait ~25 px de hauteur utile.
-   Limité au smartphone portrait en PWA standalone, comme ce dernier.
+   iOS réserve déjà 62 px à l'heure, dont 23 de blanc sous elle. Pas plus de 6 : la chip de mois (32 px) dépasse la ligne de
+   titre de 4 px en haut, il lui en reste 4 sous la zone de l'heure. La bande anti-flou d'iOS 27 (22/09 → 16/12/2026) est
+   retirée : iOS 27.3 a corrigé le flou. Avant la 27.3, le titre redevient flou (PIEGES.md, « LE VOILE iOS 27 »).
    ============================================================ */
-.ios-top-edge-probe { display: none; }
 @media (max-width: 640px) and (orientation: portrait) {
-  html.pwa-standalone .ios-top-edge-probe {
-    display: block;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 6px;
-    background: var(--bg);
-    pointer-events: none;
-    z-index: 55;
-  }
-  /* Constaté sur iPhone : tant que le probe est affiché, iOS teinte la barre
-     de statut en clair, même sous un voile ouvert (en prod, elle s'assombrit
-     avec le voile). Un voile couvre le titre : on retire le probe.
-     Essayé sans succès : teinter le probe de la couleur du voile et le passer
-     au-dessus (avec ou sans transition) — la barre de statut reste blanche. */
-  html.pwa-standalone:has(.modal-overlay, .search-overlay, .sheet-backdrop) .ios-top-edge-probe {
-    display: none;
-  }
-  /* La zone qui défile commence SOUS la bande (DEV v1088) : posée par-dessus,
-     la bande opaque coupait le haut de la barre de défilement d'iOS (constaté
-     par l'utilisateur sur iPhone). La bordure a la couleur du fond et la même
-     hauteur que la bande, donc rien ne bouge à l'écran ; le titre rend ces 6 px
-     dans sa marge (10 → 4) pour rester exactement à sa place.
-     ⚠️ Changer la hauteur de la bande oblige à changer ces deux valeurs. */
-  html.pwa-standalone .main-container { border-top: 6px solid var(--bg); }
-  html.pwa-standalone .title-row {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
-  }
+  html.pwa-standalone .title-row { padding-top: calc(env(safe-area-inset-top, 0px) + 4px); }
 }
 
 /* ============================================================
