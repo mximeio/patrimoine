@@ -132,6 +132,8 @@ function Modal({ title, onClose, children, size = 'md', noDirtyGuard = false, di
   // manquait ses 14 derniers pixels (mesuré dans la pane, DEV v1259).
   const [feuille, setFeuille] = useState(() => !pleine && !!(window.matchMedia && window.matchMedia('(max-width: 640px) and (orientation: portrait)').matches));
   const feuilleTel = () => !pleine && !!(window.matchMedia && window.matchMedia('(max-width: 640px) and (orientation: portrait)').matches);
+  // En économie d'énergie, la feuille « se pose » au lieu de monter (`rythmeEstLent`, utils.js). Figé à l'ouverture.
+  const [pose] = useState(() => RYTHME_ECRAN.lent);
   const downOnBackdropRef = useRef(false);
   // Stable (deps []) : sûr à utiliser comme valeur de contexte et en dépendance
   // de useEffect côté formulaires sans provoquer de re-déclenchements.
@@ -443,7 +445,7 @@ function Modal({ title, onClose, children, size = 'md', noDirtyGuard = false, di
   // de <body>, la modale se positionne par rapport au vrai viewport.
   return ReactDOM.createPortal(
     <div
-      className={`modal-overlay ${pleine ? 'modal-overlay--pleine' : 'modal-overlay--feuille'}${tone === 'neutre' ? ' modal-overlay--neutre' : ''}`}
+      className={`modal-overlay ${pleine ? 'modal-overlay--pleine' : 'modal-overlay--feuille'}${pose ? ' modal-overlay--pose' : ''}${tone === 'neutre' ? ' modal-overlay--neutre' : ''}`}
       ref={overlayRef}
       onMouseDown={(e) => { downOnBackdropRef.current = e.target === e.currentTarget; }}
       onClick={(e) => {

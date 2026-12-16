@@ -269,6 +269,8 @@ function App() {
   // (portail), c'est par là que leur bouton principal prend la couleur de la rubrique. Déclaré AVANT les retours
   // anticipés d'`App`, comme tout hook (§8 de CLAUDE.md).
   useEffect(() => { document.documentElement.dataset.rubrique = moduleName || ''; }, [moduleName]);
+  // Écran à ~30 images/s (économie d'énergie de l'iPhone) : les fenêtres s'ouvrent autrement — cf. `rythmeEstLent` (utils.js).
+  useEffect(() => surveillerRythme(), []);
   const [toast, setToast] = useState(null);
   const [showSearch, setShowSearch] = useState(false);
   // En-tête de SOUS-PAGE (15/08/2026) : `{ nom, onBack }` quand une sous-page est
@@ -1862,6 +1864,8 @@ function MobileSheet({ user, onClose, onSearch, onSettings, onSignOut, online = 
   // fige hors écran le temps que le fondu se termine). L'action éventuelle
   // (paramètres…) est déclenchée à la fin.
   const [closing, setClosing] = useState(false);
+  // En économie d'énergie, la feuille « se pose » au lieu de monter, et s'efface au lieu de descendre. Figé à l'ouverture.
+  const [pose] = useState(() => RYTHME_ECRAN.lent);
   // Fermeture par GLISSEMENT en cours : bloque closeWith et les nouveaux
   // drags. Ref (pas state) : lue dans des handlers non re-rendus.
   const dragClosing = useRef(false);
@@ -1998,7 +2002,7 @@ function MobileSheet({ user, onClose, onSearch, onSettings, onSignOut, online = 
           La variante liste (E2) reste en réserve dans Mockup-Sheet-Moderne.
           Toute la surface (hors boutons) sert de poignée de glissement. */}
       <div
-        className={`bottom-sheet${closingCls}`}
+        className={`bottom-sheet${pose ? ' bottom-sheet--pose' : ''}${closingCls}`}
         role="dialog"
         aria-label="Menu"
         ref={sheetRef}

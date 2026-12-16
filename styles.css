@@ -3368,6 +3368,13 @@ button.stat-card {
 @keyframes sheetFadeOut { from { opacity: 1; } to { opacity: 0; } }
 .bottom-sheet.closing { animation: sheetDown 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 .sheet-backdrop.closing { animation: sheetFadeOut 0.4s ease forwards; } /* v525 */
+/* « SE POSE » (16/12/2026, choix de l'utilisateur sur maquette) — iPhone en économie d'énergie SEULEMENT (~30 images/s, détecté par
+   `rythmeEstLent`, utils.js ; classe posée à l'ouverture). La feuille apparaît à sa place, en fondu, et finit de grandir : 5 px au
+   plus entre deux images, contre 100 à 300 en montant du bas. La feuille « ⋯ » se ferme en fondu. Les fenêtres : plus bas, dans
+   « FENÊTRES EN FEUILLE ». En mode normal, rien ne change. */
+@keyframes sePose { from { transform: scale(0.96); } to { transform: scale(1); } }
+.bottom-sheet--pose { animation: fadeIn 0.15s ease, sePose 0.2s cubic-bezier(0, 0, 0.2, 1); }
+.bottom-sheet--pose.closing { animation: sheetFadeOut 0.16s ease forwards; }
 
 /* Assets rows */
 .asset-row {
@@ -4569,6 +4576,7 @@ button.stat-card {
     height: auto; max-height: none;
     animation: sheetUp 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   }
+  .modal-overlay--pose .modal { animation: fadeIn 0.15s ease, sePose 0.2s cubic-bezier(0, 0, 0.2, 1); } /* économie d'énergie : cf. « SE POSE » */
   .modal-overlay--pleine .modal-body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
   /* La POIGNÉE (lot 4) : visible seulement quand le contenu dépasse la feuille ; touchée ou tirée, elle agrandit ou réduit,
      jamais ne ferme. Zone de toucher élargie sans déplacer le dessin. L'en-tête sert aussi de prise (touch-action: none). */
@@ -5565,6 +5573,9 @@ button.cp-seg-item { cursor: pointer; }
   .tab-slide-ind::before { transition: box-shadow 0.2s ease; }
   .tabbar-capsule { transition: padding 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
   .modal { animation: fadeIn 0.15s ease; }
+  /* Les feuilles du téléphone aussi : leur règle est plus précise que `.modal`, elles montaient encore (15/11 → 16/12/2026). */
+  .modal-overlay--feuille .modal,
+  .modal-overlay--pleine .modal { animation: fadeIn 0.15s ease; }
   .bottom-sheet { animation: sheetFade 0.2s ease; }
   .bottom-sheet.closing { animation: sheetFadeOut 0.2s ease forwards; }
   .toast { animation: fadeIn 0.15s ease; }

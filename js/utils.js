@@ -475,6 +475,51 @@ function consumeOpen(type) {
   return null;
 }
 
+// LE RYTHME DE L'ÉCRAN (16/12/2026). En économie d'énergie, l'iPhone n'affiche qu'environ 30 images/s et aucun site ne peut y
+// changer quoi que ce soit (PIEGES.md) : une fenêtre qui monte de 570 px n'y montre que 8 positions, séparées de 200 px au plus.
+// Dans ce mode SEULEMENT, les fenêtres et la feuille « ⋯ » « se posent » (styles.css, `sePose`) : le trajet est court, donc les
+// sauts aussi. L'iPhone ne dit pas qu'il est dans ce mode : on le déduit de l'écart entre les images.
+// Pure. `instants` : les instants (ms) d'images qui se suivent. true = ~30 images/s ; false = plus ; null = mesure inutilisable.
+// Une page occupée saute des images sans être en économie d'énergie : un tiers d'écarts courts suffit à dire « rythme normal ».
+function rythmeEstLent(instants) {
+  const ecarts = instants.slice(1).map((t, i) => t - instants[i]).sort((a, b) => a - b);
+  if (ecarts.length < 12 || ecarts[ecarts.length - 1] > 250) return null;
+  return ecarts[Math.floor(ecarts.length / 3)] > 25;
+}
+// La dernière mesure, lue par une fenêtre AU MOMENT où elle s'ouvre. ⚠️ Pas de classe sur <html> : le mode changerait l'animation
+// des fenêtres déjà ouvertes, et le navigateur la rejouerait.
+const RYTHME_ECRAN = { lent: false, enCours: false, derniere: -Infinity };
+function mesurerRythme() {
+  if (RYTHME_ECRAN.enCours || document.visibilityState !== 'visible') return;
+  RYTHME_ECRAN.enCours = true;
+  RYTHME_ECRAN.derniere = performance.now();
+  const instants = [];
+  const image = (t) => {
+    instants.push(t);
+    if (instants.length < 17) { requestAnimationFrame(image); return; }
+    RYTHME_ECRAN.enCours = false;
+    const lent = rythmeEstLent(instants);
+    if (lent !== null) RYTHME_ECRAN.lent = lent;
+  };
+  requestAnimationFrame(image);
+}
+// Quand mesurer : après l'ouverture de l'app, à chaque retour, et sur un toucher si la mesure a plus de 5 s (le mode peut changer
+// sans quitter l'app, par le centre de contrôle). 17 images, sans rien lire ni écrire dans la page. Renvoie de quoi tout arrêter.
+function surveillerRythme() {
+  const auRetour = () => { if (document.visibilityState === 'visible') mesurerRythme(); };
+  const auToucher = () => { if (performance.now() - RYTHME_ECRAN.derniere > 5000) mesurerRythme(); };
+  const premiere = setTimeout(mesurerRythme, 800);
+  document.addEventListener('visibilitychange', auRetour);
+  window.addEventListener('pageshow', auRetour);
+  window.addEventListener('pointerdown', auToucher, { capture: true, passive: true });
+  return () => {
+    clearTimeout(premiere);
+    document.removeEventListener('visibilitychange', auRetour);
+    window.removeEventListener('pageshow', auRetour);
+    window.removeEventListener('pointerdown', auToucher, { capture: true });
+  };
+}
+
 // LE DÉPART DES LIGNES POINTÉES quand les pointées sont masquées. Elles restent entières 1 s après le DERNIER geste de pointage,
 // coche visible — un second toucher décoche —, puis partent toutes ensemble (15/12/2026, maquette « Départ groupé des lignes
 // cochées », choix « B · Enchaîné ») : fondu de 0,16 s (styles.css), et la liste se referme en UN mouvement de 0,42 s, qui commence
