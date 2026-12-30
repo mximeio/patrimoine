@@ -268,7 +268,10 @@ function App() {
   // La rubrique ouverte, posée sur <html> (modernisation C', 14/11/2026) : les fenêtres sont rendues hors de la vue
   // (portail), c'est par là que leur bouton principal prend la couleur de la rubrique. Déclaré AVANT les retours
   // anticipés d'`App`, comme tout hook (§8 de CLAUDE.md).
-  useEffect(() => { document.documentElement.dataset.rubrique = moduleName || ''; }, [moduleName]);
+  // ⚠️ Posée PENDANT le rendu, pas dans un effet (30/12/2026) : un effet passe APRÈS l'arrivée de la nouvelle page, et le
+  // bouton « + Nouvelle », né dans la couleur de la rubrique quittée, glissait vers la sienne (`.btn`, transition de 0,15 s).
+  // `useLayoutEffect` n'est pas sûr non plus : ceux des vues passent avant, et une mesure y fige la couleur de départ.
+  if (document.documentElement.dataset.rubrique !== (moduleName || '')) document.documentElement.dataset.rubrique = moduleName || '';
   const [toast, setToast] = useState(null);
   const [showSearch, setShowSearch] = useState(false);
   // En-tête de SOUS-PAGE (15/08/2026) : `{ nom, onBack }` quand une sous-page est

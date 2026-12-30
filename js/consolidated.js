@@ -429,7 +429,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
         <CarteDeTete module="investments" libelle="Valeur totale" squelette
           droite={<><span className="ct-pill">{barre('sq--clair sq-pill')}</span>{kebab}</>}
           pied={[{ label: 'Plus-value', value: barre('sq--clair sq-mt') }, { label: 'Investi', value: barre('sq--clair sq-mt') },
-            { label: 'Cash non investi', court: 'Cash', value: barre('sq--clair sq-pc') }]} />
+            { label: 'Non investi', value: barre('sq--clair sq-pc') }]} />
         {page.alerte && (
           <div className="alerte-valo alerte-valo--page">
             <span className="alerte-valo-ico"><Icon name="calendar" size={16} /></span>

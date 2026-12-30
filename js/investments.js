@@ -193,7 +193,7 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
         pied={[
           { label: 'Plus-value', value: `${positive ? '+' : ''}${fmt(consolidated.totalGain)} €` },
           { label: 'Investi', value: `${fmt(consolidated.totalInvested)} €` },
-          { label: 'Cash non investi', court: 'Cash', value: `${fmt(consolidated.cashRemaining)} €` },
+          { label: 'Non investi', value: `${fmt(consolidated.cashRemaining)} €` },
         ]}
       />
 
@@ -486,7 +486,7 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
         pied={[
           { label: 'Plus-value', value: `${positive ? '+' : ''}${fmt(stats.totalGain)} €` },
           { label: 'Investi', value: `${fmt(stats.totalInvested)} €` },
-          { label: 'Cash non investi', court: 'Cash', value: `${fmt(stats.cashRemaining)} €` },
+          { label: 'Non investi', value: `${fmt(stats.cashRemaining)} €` },
         ]}
       />
 
@@ -2109,7 +2109,7 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
               {cibleTotale !== 100 && (
                 <div className="cp-cibles">
                   Cibles à {fmt(cibleTotale)} % au total : {fmt(Math.min(100, cibleTotale))} % de l'assiette
-                  {' '}sera investie, le reste demeure en cash.
+                  {' '}sera investie, le reste demeure non investi.
                 </div>
               )}
               {/* ⚠️ Ni cadre ni séparateurs de lignes : la maquette pose un simple
@@ -2237,7 +2237,7 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                   <div className="cp-carte-val num">{fmt(plan.investissable)} €</div>
                   <div className="cp-carte-detail">
                     {fmt(valeurSaisie(versement) || 0)} € versés + {fmt(stats.cashRemaining)} € non investi dans l'enveloppe
-                    {plan.reserve > 0 && <> · <b className="num">{fmt(plan.reserve)} €</b> gardés en cash</>}
+                    {plan.reserve > 0 && <> · <b className="num">{fmt(plan.reserve)} €</b> laissés non investis</>}
                   </div>
                 </div>
               </div>
@@ -2450,12 +2450,12 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                   {plan.left < 0 ? (
                     <div className="cp-etat cp-etat--rouge">
                       Les montants payés dépassent l'assiette de <b className="num">{fmt(Math.abs(plan.left))} €</b> :
-                      le cash de l'enveloppe passera en négatif.
+                      le montant non investi de l'enveloppe passera en négatif.
                     </div>
                   ) : plan.complete && plan.reserve > 0 ? (
                     <div className="cp-etat cp-etat--vert">
                       {fmt(Math.min(100, cibleTotale))} % de l'assiette investie, comme tes cibles le demandent —
-                      {' '}<b className="num">{fmt(plan.left)} €</b> restent en cash.
+                      {' '}<b className="num">{fmt(plan.left)} €</b> restent non investis.
                     </div>
                   ) : plan.complete ? (
                     <div className="cp-etat cp-etat--vert">
