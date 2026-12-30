@@ -288,6 +288,7 @@ function EtfsList({ data, onUpdate, onPersist, showToast }) {
   };
 
   const etfs = data.etfs || [];
+  const positions = computePortfolioStats({ ...data, etfs, operations: data.operations || [], currentValues: data.currentValues || {} }).positions;
   const targeted = etfs.filter(e => e.target != null && e.target !== '');
   const totalTarget = r2(targeted.reduce((s, e) => s + (parseFloat(e.target) || 0), 0));
 
@@ -297,10 +298,10 @@ function EtfsList({ data, onUpdate, onPersist, showToast }) {
           dessous, cible en gras ; le total des cibles est la dernière ligne du groupe. */}
       <div className="supports-groupe">
         {etfs.map(e => {
-          // Ligne 1 : ticker + nom COURT ; ligne 2 : nom complet. `LibelleSupport` rendait le nom complet sur ordinateur, qui
-          // se retrouvait alors deux fois (relevé de l'utilisateur, 15/11/2026).
-          const tk = (e.ticker || '').trim(), court = (e.label || '').trim(), complet = (e.fullName || '').trim();
-          const nomComplet = complet && complet !== court && complet !== supportName(e) ? complet : '';
+          // Ligne 1 : le nom, écrit comme dans « Supports détenus » (bulle du nom complet au téléphone) ; ligne 2 : la part
+          // ACTUELLE, à lire face à la cible (30/12/2026 ; avant, le nom complet, coupé au téléphone).
+          const pos = positions.find(x => x.id === e.id);
+          const jamaisDetenu = !(pos && pos.current > 0) && !(data.operations || []).some(o => o.etf === e.id);
           return (
             // 26/11/2026, 2ᵉ temps d'A3 (décision de l'utilisateur) : la ligne n'est plus un bouton. Seul le CRAYON ouvre « Modifier le support » —
             // un crayon modifie, un chevron mène à une page ; c'est une modification, comme dans les autres fenêtres « Réglages ».
@@ -311,13 +312,8 @@ function EtfsList({ data, onUpdate, onPersist, showToast }) {
                 {initiales(e.ticker || supportName(e))}
               </span>
               <span className="support-edit-name">
-                {/* Nom complet si la place le permet, nom court sinon — motif partagé
-                    (`LibelleSupport`, ui.js). Cette table était le seul endroit à ne
-                    l'avoir jamais employé : elle n'affichait que le nom court, alors
-                    que c'est l'écran où l'on CONFIGURE un support. Relevé par
-                    l'utilisateur le 10/08/2026. */}
-                <span className="support-edit-l1"><NomSupport etf={e} Balise="b" />{tk && court && <span className="support-edit-lbl"> {court}</span>}</span>
-                {nomComplet && <small className="support-edit-complet">{nomComplet}</small>}
+                <span className="support-edit-l1"><NomSupportBulle etf={e} /></span>
+                <small className="support-edit-part num">{jamaisDetenu ? 'Pas encore détenu' : `Actuel : ${fmt(pos ? pos.weight : 0)} %`}</small>
               </span>
               <span className="support-edit-cible num">{e.target != null && e.target !== '' ? `${fmt(e.target)} %` : ''}</span>
               <button type="button" className="tx-edit" onClick={() => setEditing(e)} title="Modifier" aria-label={`Modifier le support ${supportName(e)}`}><Icon name="pencil" size={13} /></button>

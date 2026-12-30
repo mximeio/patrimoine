@@ -339,7 +339,6 @@ function PhysicalOperationForm({ assets, initial, initialAssetId, onSubmit, onDe
   const [qty, setQty] = useState(initial?.qty ?? '');
   const [unitPrice, setUnitPrice] = useState(initial?.unitPrice ?? '');
   const [fees, setFees] = useState(initial?.fees ?? '');
-  const [note, setNote] = useState(initial?.note || '');
 
   const num = (v) => r2(parseFloat(v) || 0);
   const nq = Math.round((parseFloat(qty) || 0) * 1000) / 1000;
@@ -348,10 +347,10 @@ function PhysicalOperationForm({ assets, initial, initialAssetId, onSubmit, onDe
   const depart = {
     type: editing ? initial.type : 'purchase', date: editing ? (initial.date || '') : today,
     assetId: initialAssetId || assets[0]?.id || '', qty: editing ? Number(initial.qty) || 0 : 0,
-    unitPrice: editing ? num(initial.unitPrice) : 0, fees: editing ? num(initial.fees) : 0, note: editing ? (initial.note || '') : '',
+    unitPrice: editing ? num(initial.unitPrice) : 0, fees: editing ? num(initial.fees) : 0,
   };
   const dirty = type !== depart.type || date !== depart.date || assetId !== depart.assetId || nq !== depart.qty
-    || np !== depart.unitPrice || nf !== (depart.type === 'gift' ? 0 : depart.fees) || note.trim() !== depart.note;
+    || np !== depart.unitPrice || nf !== (depart.type === 'gift' ? 0 : depart.fees);
   // La date est un `<button>` (calendrier) : sans cette comparaison exacte, la garde de fermeture serait aveugle (§10).
   const markDirty = React.useContext(ModalDirtyContext);
   useEffect(() => { if (markDirty) markDirty(dirty); }, [dirty]); // eslint-disable-line
@@ -360,7 +359,8 @@ function PhysicalOperationForm({ assets, initial, initialAssetId, onSubmit, onDe
   // L'état de l'actif SANS cette opération (en modification) puis AVEC : pour le résumé et pour la garde de la vente.
   const autres = asset ? (asset.operations || []).filter((o) => !editing || o.id !== initial.id) : [];
   const avant = deriverActifPhysique({ operations: autres });
-  const op = { id: editing ? initial.id : uid(), type, date: date || null, qty: nq, unitPrice: np, fees: nf, ...(note.trim() ? { note: note.trim() } : {}) };
+  // La note n'est plus saisie ni affichée (30/12/2026). Une note ancienne reste en base : cet objet REMPLACE l'opération.
+  const op = { id: editing ? initial.id : uid(), type, date: date || null, qty: nq, unitPrice: np, fees: nf, ...(initial?.note ? { note: initial.note } : {}) };
   // En modification, l'opération reste À SA PLACE dans le journal : à date égale, l'ordre d'écriture départage (une vente du
   // même jour ne doit pas passer avant l'achat qu'on modifie — défaut trouvé au test réel du 20/11/2026).
   const apres = deriverActifPhysique({ operations: editing && asset
@@ -423,10 +423,6 @@ function PhysicalOperationForm({ assets, initial, initialAssetId, onSubmit, onDe
         </div>
       )}
       <IndicateursFenetre cellules={cellules} />
-      <div>
-        <label className="label">Note</label>
-        <input type="text" value={note} onChange={(e) => setNote(e.target.value)} className="input" placeholder="Facultatif" />
-      </div>
       <div className="form-actions" style={{ marginTop: 4 }}>
         <button type="submit" className="btn btn-accent btn-lg">{editing ? 'Modifier' : 'Enregistrer'}</button>
         {editing && onDelete && (
@@ -468,7 +464,7 @@ function PhysicalPricesForm({ items, onSubmit, onDirtyChange, showToast }) {
               <span className="maj-sup-lbl">
                 <span className="maj-sup-t">
                   <b>{a.name}</b>
-                  <span>{piecesTxt(d.qty)}{a.priceUpdatedAt ? ` · ${fmt(Number(a.unitCurrentPrice) || 0)} € le ${fmtDate(a.priceUpdatedAt)}` : ''}</span>
+                  <span className="maj-sup-court">{piecesTxt(d.qty)}{a.priceUpdatedAt ? ` · ${fmt(Number(a.unitCurrentPrice) || 0)} € le ${fmtDate(a.priceUpdatedAt)}` : ''}</span>
                 </span>
                 {c && <DeltaMontant valeur={r2(d.qty * (c.prix - c.avant))} />}
               </span>

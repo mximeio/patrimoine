@@ -385,7 +385,7 @@ function montantLisible(v) {
 const versMontant = (v) => (typeof v === 'string' && montantLisible(v) ? (v.trim() === '' ? 0 : Number(v)) : v);
 const versCible = (v) => (typeof v === 'string' && montantLisible(v) ? (v.trim() === '' ? null : Number(v)) : v);
 
-// Convertit en nombres les 21 champs numériques que l'app écrit elle-même — et
+// Convertit en nombres les 23 champs numériques que l'app écrit elle-même — et
 // EUX SEULS : un ticker `"500"`, un ISIN, un libellé ou un identifiant restent du
 // texte. Un `null` reste `null`, une valeur illisible reste telle quelle (la
 // validation la refuse). Pure, sans mutation de l'entrée, et idempotente.
@@ -447,7 +447,7 @@ function normaliserMontants(data) {
         d.currentValues = Object.fromEntries(Object.entries(d.currentValues).map(([k, v]) => [k, versMontant(v)]));
       }
       if (Array.isArray(d.operations)) {
-        d.operations = d.operations.map((op) => (estObjet(op) ? avec(op, ['amount', 'marketValue', 'costBasis'], versMontant) : op));
+        d.operations = d.operations.map((op) => (estObjet(op) ? avec(op, ['amount', 'marketValue', 'costBasis', 'qty', 'qtyAvant'], versMontant) : op));
       }
       if (Array.isArray(d.etfs)) d.etfs = d.etfs.map((e) => (estObjet(e) ? avec(e, ['target'], versCible) : e));
       if (estObjet(d.dca)) d.dca = avec(d.dca, ['min', 'max'], versMontant);
@@ -613,8 +613,8 @@ function validatePatrimoineData(data) {
         } else {
           (dd.operations || []).forEach((op, j) => {
             if (op && badAmount(op.amount)) errors.push(`portfolios[${i}].data.operations[${j}] : montant invalide "${op.amount}"`);
-            // La valeur de marché d'une réception, le prix de revient d'une vente.
-            ['marketValue', 'costBasis'].forEach((k) => {
+            // La valeur de marché d'une réception, le prix de revient d'une vente, les parts (30/12/2026).
+            ['marketValue', 'costBasis', 'qty', 'qtyAvant'].forEach((k) => {
               if (op && badAmount(op[k])) errors.push(`portfolios[${i}].data.operations[${j}].${k} invalide "${op[k]}"`);
             });
           });

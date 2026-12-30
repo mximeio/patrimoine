@@ -860,6 +860,44 @@ function NomSupport({ etf, Balise = 'span', className = '', style }) {
   );
 }
 
+// Le nom d'un support sur UNE ligne (« WPEA — MSCI World »), avec sa BULLE en portrait téléphone : partagé par la ligne de
+// « Supports détenus » (`SupportRow`) et par les « Réglages » d'une enveloppe (30/12/2026, demande de l'utilisateur).
+// v593 : nom complet (nom exact) si la place le permet, nom court sinon —
+// décidé en CSS (media-query) : desktop + paysage = complet ; portrait = court.
+// 🔴 LE CALCUL A ÉTÉ RETIRÉ D'ICI le 11/08/2026 : c'était la troisième copie de
+// la même règle (avec `LibelleSupport` et la recherche), et elle était fausse
+// sans ticker — nom court ET nom complet s'affichaient tous les deux. La règle
+// vit désormais dans `nomsDuSupport` (utils.js), rendue par `NomSupport` et
+// `LibelleSupport`. ⚠️ Ne pas la réécrire à la main ici : c'est ce qui l'avait
+// fait diverger.
+// 26/10/2026 : en portrait téléphone, où seul le nom court tient, TOUCHER le nom
+// ouvre une bulle avec le nom complet (et ticker · ISIN). Le nom complet est pris
+// dans `nomsDuSupport`, jamais recalculé : c'est celui qu'afficherait le paysage.
+// Pas de bulle quand rien ne bascule (nom court = nom complet). La ligne ne
+// réagissait à aucun toucher : le geste est libre. Maquette Mockup-Portrait-Complet.
+// `children` : l'écriture du nom quand elle n'est pas celle de la liste (deux lignes dans « Mettre à jour les valeurs », nom en
+// gras à l'étape 1 de « Calculer un versement ») ; la bulle, elle, est la même partout.
+function NomSupportBulle({ etf, className = '', children = null }) {
+  const compact = useEcranCompact();
+  const noms = nomsDuSupport(etf);
+  const nomComplet = noms.secondaireCourt ? noms.secondaireLong : (noms.principalCourt ? noms.principal : '');
+  const reperes = [etf.ticker, etf.isin].map((x) => (x || '').trim()).filter(Boolean).join(' · ');
+  const nomEtLibelle = children || (
+    <>
+      <NomSupport etf={etf} />
+      <LibelleSupport etf={etf} className="" prefixe=" — "
+        style={{ fontWeight: 400, color: COLORS.muted, fontSize: 12 }} />
+    </>
+  );
+  if (!compact || !nomComplet) return nomEtLibelle;
+  return (
+    <InfoTip className={`support-nom-tip ${className}`} popClassName="infotip-pop--wrap" label={nomComplet}
+      content={<>{nomComplet}{reperes && <span className="infotip-sous">{reperes}</span>}</>}>
+      {nomEtLibelle}
+    </InfoTip>
+  );
+}
+
 // La condition, écrite UNE fois : `ecranCompact()` et `useEcranCompact()` la
 // partagent, et elle doit rester identique à la media-query de
 // `.support-name-short` (§9) — sinon le JS et le CSS basculent à des largeurs
@@ -1155,8 +1193,9 @@ function CarteDeTete({ module, libelle, droite, montant, pied, children, dessous
               </>);
             // `bulle` (16/11/2026) : le détail de la case, au survol ou au toucher de TOUTE la case — « 3 184.48 € pointés sur
             // 3 313.48 € » sous « Sorties à pointer 129.00 € ». La case devient alors le déclencheur textuel d'InfoTip.
+            // `bulleLue` : le texte lu quand `bulle` est du JSX ; `souligne` : pointillé sous l'intitulé, signe du toucher (30/12/2026).
             if (c.bulle) return (
-              <InfoTip key={i} label={`${c.label} ${c.value} — ${c.bulle}`} content={c.bulle} className={`${cls} ct-cel-bulle`} popClassName="infotip-pop--wrap">{corps}</InfoTip>
+              <InfoTip key={i} label={`${c.label} ${c.value} — ${c.bulleLue || c.bulle}`} content={c.bulle} className={`${cls} ct-cel-bulle${c.souligne ? ' ct-cel-souligne' : ''}`} popClassName="infotip-pop--wrap">{corps}</InfoTip>
             );
             return (
               <div key={i} className={cls}>{corps}</div>

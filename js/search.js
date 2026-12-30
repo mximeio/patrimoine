@@ -227,19 +227,18 @@ function collectSearchItems(ctx) {
     // Chaque opération du livret est indexée individuellement, avec date
     // pour tri par récence dans le groupe Épargne (date desc).
     for (const op of (s.operations || [])) {
-      if (!op.label && !op.amount) continue;
+      if (!op.amount) continue;
       const sign = op.type === 'out' ? '−' : '+';
       const colorCls = op.type === 'out' ? 'neg' : 'pos';
       const typeLabel = op.type === 'in' ? 'Versement' : op.type === 'out' ? 'Retrait' : 'Intérêts';
-      const fallback = typeLabel;
       items.push({
         module: 'savings',
-        title: op.label?.trim() || fallback,
-        sub: `${s.name} · ${typeLabel}`,
+        title: typeLabel,
+        sub: s.name,
         amount: op.amount, amountSign: sign, amountColor: colorCls,
         // Phase 2 : ouvre la sous-page du livret et flashe l'opération.
         target: { module: 'savings', savingId: s.id, locate: `sop-${op.id}`, openDetail: true },
-        keywords: `${op.label || ''} ${typeLabel}`,
+        keywords: typeLabel,
         monthKey: (op.date || '').slice(0, 7), // pour le tri par date desc
       });
     }

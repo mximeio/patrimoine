@@ -414,7 +414,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
     return enveloppe(<>
       <div className="colle">
         <CarteDeTete module="savings" libelle="Solde total" squelette droite={kebab}
-          pied={[{ label: 'Nombre de comptes', value: barre('sq--clair sq-pc') }, { label: 'Intérêts perçus', value: barre('sq--clair sq-mt') }]} />
+          pied={[{ label: 'Intérêts perçus', value: barre('sq--clair sq-mt') }, { label: 'Dernière opération', court: 'Dernière op.', value: barre('sq--clair sq-mt') }]} />
       </div>
       <div className="section-block">
         {entete('savings', 'piggy', "Mes comptes d'épargne", n('lignes'))}
@@ -428,8 +428,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
       <div className="colle">
         <CarteDeTete module="investments" libelle="Valeur totale" squelette
           droite={<><span className="ct-pill">{barre('sq--clair sq-pill')}</span>{kebab}</>}
-          pied={[{ label: 'Plus-value', value: barre('sq--clair sq-mt') }, { label: 'Investi', value: barre('sq--clair sq-mt') },
-            { label: 'Non investi', value: barre('sq--clair sq-pc') }]} />
+          pied={[{ label: 'Plus-value', value: barre('sq--clair sq-mt') }, { label: 'Versé', value: barre('sq--clair sq-mt') }]} />
         {page.alerte && (
           <div className="alerte-valo alerte-valo--page">
             <span className="alerte-valo-ico"><Icon name="calendar" size={16} /></span>

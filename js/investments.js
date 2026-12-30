@@ -157,25 +157,13 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
   return (
     <div className="vue-rub">
       {/* HERO */}
-      {/* Comme la maquette C' (cartes2.html) : le pied porte Plus-value, Investi et CASH NON INVESTI ; les dividendes
+      {/* Comme la maquette C' (cartes2.html) : le pied porte Plus-value et Versé ; les dividendes
                 montent dans la pastille du pourcentage (« +13.37 % · +1.65 € de div. »), seulement s'il y en a. Le
                 « dont … de div. » du portrait (26/10/2026) est retiré : le pied ne passe jamais à la ligne. */}
-      {/* « Investi » SEUL depuis le 14/08/2026 — le « / versé » est retiré.
-                Décision de l'utilisateur, sur deux motifs : la carte « Cash non
-                investi » juste en dessous porte l'information utile (combien dort),
-                et le module Actifs physiques n'affiche lui aussi que « Investi ».
-                ⚠️ Les deux nombres ne disaient PAS la même chose, et le versé n'est
-                pas reconstituable au centime depuis le cash — `cashRemaining` compte
-                aussi les dividendes, les ventes et les retraits (cf. compute.js).
-                C'est donc un arbitrage, pas la suppression d'un doublon.
-                ⚠️ Conséquence assumée : sur CETTE vue, le montant versé n'est plus
-                affiché nulle part (il n'y a pas de carte « Versé » ici, seulement sur
-                la page d'une enveloppe). Le sous-titre « N % du versé » de la carte
-                cash y renvoie sans le montrer.
-                ⚠️ `fmt` et non `fmtNoDec` : dans ce même hero, la valeur totale, la
-                plus-value et les dividendes sont déjà à 2 décimales — cette ligne
-                était la seule arrondie à l'unité, et elle affichait « 25 845 /
-                25 845 € » pour deux nombres pourtant différents. */}
+      {/* DEUX CHIFFRES (30/12/2026, décision de l'utilisateur) : Plus-value et VERSÉ, la somme mise de sa poche (celle du plafond du
+          PEA). « Investi » et « Non investi » s'affichent en touchant « Versé » : pas de rangée ajoutée ici, chaque enveloppe montre son « Non investi ».
+          ⚠️ Versé ≠ Investi + Non investi dès qu'il y a un dividende, une vente avec gain ou un retrait (cf. compute.js) : ne pas
+          le déduire des deux autres. */}
       <div className="colle">
       <CarteDeTete
         module="investments" libelle="Valeur totale" montant={consolidated.totalValue}
@@ -192,8 +180,9 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
             </Dropdown></>}
         pied={[
           { label: 'Plus-value', value: `${positive ? '+' : ''}${fmt(consolidated.totalGain)} €` },
-          { label: 'Investi', value: `${fmt(consolidated.totalInvested)} €` },
-          { label: 'Non investi', value: `${fmt(consolidated.cashRemaining)} €` },
+          { label: 'Versé', value: `${fmt(consolidated.totalDeposited)} €`, souligne: true,
+            bulle: <>Investi : {fmt(consolidated.totalInvested)} €<br />Non investi : {fmt(consolidated.cashRemaining)} €</>,
+            bulleLue: `Investi : ${fmt(consolidated.totalInvested)} €, non investi : ${fmt(consolidated.cashRemaining)} €` },
         ]}
       />
 
@@ -453,11 +442,7 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
               version de ce commentaire les énumérait, et ils ont changé le jour
               même. Le CHANGELOG porte le tableau complet. */}
       {/* Même « dont … de div. » que la vue Investissements (motif écrit là-bas). */}
-      {/* Même décision que le hero de la vue Investissements (14/08/2026), où
-                le motif complet est écrit — ne pas le dupliquer ici.
-                ⚠️ Sur CETTE page, « Versé » et « Investi » ont chacun leur carte
-                juste en dessous : elles sont passées à `fmt` en même temps, sinon le
-                même nombre s'afficherait à deux précisions à quelques centimètres. */}
+      {/* Deux chiffres, comme la vue Investissements (motif écrit là-bas) ; « Investi » en touchant « Versé ». */}
       <div className="colle">
       <CarteDeTete
         module="investments" libelle="Valeur" montant={stats.totalValue}
@@ -485,18 +470,18 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
             </Dropdown></>}
         pied={[
           { label: 'Plus-value', value: `${positive ? '+' : ''}${fmt(stats.totalGain)} €` },
-          { label: 'Investi', value: `${fmt(stats.totalInvested)} €` },
-          { label: 'Non investi', value: `${fmt(stats.cashRemaining)} €` },
+          { label: 'Versé', value: `${fmt(stats.totalDeposited)} €`, souligne: true,
+            bulle: `Investi : ${fmt(stats.totalInvested)} €` },
         ]}
       />
 
-      {/* MODERNISATION C' (15/11/2026) : « Investi » et « Cash non investi » sont dans la carte de tête ; restent deux
-          pastilles fines, « Versé » et « Màj » — celle-ci ouvre la mise à jour des valeurs. */}
-      <div className="pastilles-cc">
-        <div className="pastille-cc" title={`${stats.sortedOperations.filter(o => o.type === 'deposit').length} versement(s)`}>
-          <span className="pastille-cc-ico"><Icon name="arrowDown" size={13} /></span>
-          <span className="pastille-cc-lib">Versé</span>
-          <b className="num">{eur(stats.totalDeposited)}</b>
+      {/* Deux pastilles fines : « Non investi » (à la place de « Versé » depuis le 30/12/2026) et « Màj », qui ouvre la mise à
+          jour des valeurs. */}
+      <div className="pastilles-cc pastilles-cc--env">
+        <div className="pastille-cc">
+          <span className="pastille-cc-ico"><Icon name="coin" size={13} /></span>
+          <span className="pastille-cc-lib">Non investi</span>
+          <b className="num">{eur(stats.cashRemaining)}</b>
         </div>
         <button type="button" className="pastille-cc pastille-cc-ouvre" onClick={() => setModal('values')} aria-label="Mettre à jour les valeurs">
           <span className="pastille-cc-ico"><Icon name="calendar" size={13} /></span>
@@ -805,30 +790,6 @@ function SupportRow({ position, lastDate }) {
   // (survol desktop / tap mobile) affichant la cible et l'écart en points.
   const hasTarget = position.target != null && position.target !== '';
   const targetTip = hasTarget ? `Cible ${fmt(position.target)} %` : '';
-  // v593 : nom complet (nom exact) si la place le permet, nom court sinon —
-  // décidé en CSS (media-query) : desktop + paysage = complet ; portrait = court.
-  // 🔴 LE CALCUL A ÉTÉ RETIRÉ D'ICI le 11/08/2026 : c'était la troisième copie de
-  // la même règle (avec `LibelleSupport` et la recherche), et elle était fausse
-  // sans ticker — nom court ET nom complet s'affichaient tous les deux. La règle
-  // vit désormais dans `nomsDuSupport` (utils.js), rendue par `NomSupport` et
-  // `LibelleSupport`. ⚠️ Ne pas la réécrire à la main ici : c'est ce qui l'avait
-  // fait diverger.
-  // 26/10/2026 : en portrait téléphone, où seul le nom court tient, TOUCHER le nom
-  // ouvre une bulle avec le nom complet (et ticker · ISIN). Le nom complet est pris
-  // dans `nomsDuSupport`, jamais recalculé : c'est celui qu'afficherait le paysage.
-  // Pas de bulle quand rien ne bascule (nom court = nom complet). La ligne ne
-  // réagissait à aucun toucher : le geste est libre. Maquette Mockup-Portrait-Complet.
-  const compact = useEcranCompact();
-  const noms = nomsDuSupport(position);
-  const nomComplet = noms.secondaireCourt ? noms.secondaireLong : (noms.principalCourt ? noms.principal : '');
-  const reperes = [position.ticker, position.isin].map((x) => (x || '').trim()).filter(Boolean).join(' · ');
-  const nomEtLibelle = (
-    <>
-      <NomSupport etf={position} />
-      <LibelleSupport etf={position} className="" prefixe=" — "
-        style={{ fontWeight: 400, color: COLORS.muted, fontSize: 12 }} />
-    </>
-  );
   return (
     <div className="support-row" data-locate={`etf-${position.id}`}>
       {/* ⚠️ L'initiale reste celle de `supportName` (ticker ou nom court), pas du
@@ -841,12 +802,7 @@ function SupportRow({ position, lastDate }) {
       </span>
       <div className="support-main">
         <div className="support-name">
-          {compact && nomComplet ? (
-            <InfoTip className="support-nom-tip" popClassName="infotip-pop--wrap" label={nomComplet}
-              content={<>{nomComplet}{reperes && <span className="infotip-sous">{reperes}</span>}</>}>
-              {nomEtLibelle}
-            </InfoTip>
-          ) : nomEtLibelle}
+          <NomSupportBulle etf={position} />
           {isDist && (
             <span className="kind-badge dist" style={{ marginLeft: 6 }}>Distribuant</span>
           )}
@@ -946,11 +902,17 @@ function OperationsJournal({ stats, onShowAll, onAdd, onEdit, onDelete }) {
 //  Le formulaire affiche un sélecteur visuel en grille 2 cols, puis adapte
 //  les champs selon le type :
 //    - deposit  : montant
-//    - purchase : support + montant
-//    - gift     : support + valeur de marché à la réception (informative)
+//    - purchase : support + parts (facultatif) + montant
+//    - gift     : support + parts (facultatif) + valeur de marché à la réception (informative)
 //    - dividend : support distribuant + montant reçu
-//    - sale     : support + montant récupéré + coût d'acquisition vendu
+//    - sale     : support + parts vendues + montant récupéré ; les parts détenues si l'app ne les connaît pas. Le coût
+//                 d'acquisition est CALCULÉ (30/12/2026), et ne se corrige qu'en rouvrant la vente
 // ============================================================
+// Un nombre de parts : zéros coupés, six décimales au plus.
+const partsTxt = (q) => {
+  const n = Math.round((Number(q) || 0) * DECIMALES_PARTS) / DECIMALES_PARTS;
+  return `${n} part${n >= 2 ? 's' : ''}`;
+};
 function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
   const today = todayIso();
   // editing=true → on remplace l'opération existante au submit (par id).
@@ -961,7 +923,10 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
   const [date, setDate] = useState(initial?.date || today);
   const [amount, setAmount] = useState(initial?.amount ?? '');
   const [marketValue, setMarketValue] = useState(initial?.marketValue ?? '');
-  const [costBasis, setCostBasis] = useState(initial?.costBasis ?? '');
+  // `null` = calculé d'après les parts ; un nombre = saisi (l'opération rouverte garde le sien tant qu'on ne touche pas aux parts).
+  const [coutSaisi, setCoutSaisi] = useState(initial?.type === 'sale' ? (initial.costBasis ?? '') : null);
+  const [qty, setQty] = useState(initial?.qty ?? '');
+  const [qtyAvant, setQtyAvant] = useState(initial?.qtyAvant ?? '');
   const [etf, setEtf] = useState(initial?.etf || data.etfs[0]?.id || '');
   // Abonné, et pas lu à la demande : la liste déroulante plus bas doit suivre
   // la rotation de l'appareil (cf. le commentaire de son `<option>`).
@@ -983,8 +948,29 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
   // défaut en création : sans ça, une création intacte serait vue comme modifiée.
   // ⚠️ Les montants se comparent ARRONDIS AU CENTIME — sinon `12` et `12.00`
   // compteraient comme un changement.
+  // LES PARTS (30/12/2026). L'état du support juste AVANT cette opération : en modification elle reste à sa place dans le
+  // journal, en création elle se range à sa date, après celles du même jour.
+  const nq = parseFloat(qty) || 0;
+  const idCourant = editing ? initial.id : '__nouvelle__';
+  const avant = partsSupport(editing
+    ? data.operations.map((o) => (o.id === initial.id ? { ...o, date } : o))
+    : [...(data.operations || []), { id: idCourant, date }], etf, idCourant);
+  // Parts détenues DEMANDÉES quand l'app ne les connaît pas (`null`), ou n'en compte aucune alors qu'on en vend.
+  const demandeAvant = opType === 'sale' && !avant.qty;
+  const detenues = demandeAvant ? (parseFloat(qtyAvant) || 0) : avant.qty;
+  const coutCalcule = opType === 'sale' ? coutPartsVendues(avant.cost, detenues, nq) : null;
+  const costBasis = coutSaisi === null ? (coutCalcule ?? '') : coutSaisi;
+  // Toucher aux parts d'une vente rouverte recalcule son coût ; sans parts calculables, celui d'origine reste.
+  const recalculer = (vendues, det) => {
+    if (coutPartsVendues(avant.cost, det, vendues) !== null) setCoutSaisi(null);
+    else if (editing && initial.type === 'sale' && coutSaisi === null) setCoutSaisi(initial.costBasis ?? '');
+  };
+  const changerQty = (n) => { setQty(n); if (editing && opType === 'sale') recalculer(n, detenues); };
+  const changerQtyAvant = (n) => { setQtyAvant(n); if (editing && opType === 'sale') recalculer(nq, n); };
+
   const markDirty = React.useContext(ModalDirtyContext);
   const memeMontant = (a, b) => r2(parseFloat(a) || 0) === r2(parseFloat(b) || 0);
+  const memesParts = (a, b) => (parseFloat(a) || 0) === (parseFloat(b) || 0);
   const depart = {
     type: editing ? (initial.type || 'deposit') : 'deposit',
     date: editing ? (initial.date || today) : today,
@@ -997,7 +983,9 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
     || date !== depart.date
     || !memeMontant(amount, depart.amount)
     || !memeMontant(marketValue, depart.marketValue)
-    || !memeMontant(costBasis, depart.costBasis)
+    || (editing && !memeMontant(costBasis, depart.costBasis))
+    || !memesParts(qty, editing ? initial.qty : 0)
+    || !memesParts(qtyAvant, editing ? initial.qtyAvant : 0)
     || etf !== depart.etf;
   useEffect(() => { if (markDirty) markDirty(opDirty); }, [opDirty]); // eslint-disable-line
 
@@ -1075,6 +1063,15 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
     if (editing && !opDirty) return refuser(showToast, REFUS.rienChange);
     if (montantVide) return refuser(showToast, REFUS.champObligatoire(nomDuMontant));
     if (needsEtf && !etf) return refuser(showToast, REFUS.supportObligatoire);
+    if (opType === 'sale') {
+      // Une vente enregistrée sans ses parts (avant le 30/12/2026) se corrige toujours sans les donner.
+      const ancienneVente = editing && initial.type === 'sale' && !(Number(initial.qty) > 0) && !nq;
+      if (!ancienneVente) {
+        if (demandeAvant && !(detenues > 0)) return refuser(showToast, 'Les parts détenues sont obligatoires.');
+        if (!(nq > 0)) return refuser(showToast, 'Les parts vendues sont obligatoires.');
+        if (nq > detenues + 1e-9) return refuser(showToast, `Tu ne détiens que ${partsTxt(detenues)} de ce support.`);
+      }
+    }
     // En édition : on garde l'id existant et on remplace l'op par id.
     // En ajout : nouvel id + append à la liste.
     const op = { id: editing ? initial.id : uid(), date, type: opType };
@@ -1092,11 +1089,13 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
       if (!etf || parseFloat(amount) < 0) return;
       op.etf = etf;
       op.amount = parseFloat(amount) || 0;
+      if (nq > 0) op.qty = nq; // absent = « je ne sais pas », jamais 0 (`partsSupport`)
       if (!editing) newCurrentValues[etf] = r2((newCurrentValues[etf] || 0) + op.amount);
     } else if (opType === 'gift') {
       if (!etf) return;
       op.etf = etf;
       op.marketValue = parseFloat(marketValue) || 0;
+      if (nq > 0) op.qty = nq;
       if (!editing) newCurrentValues[etf] = r2((newCurrentValues[etf] || 0) + op.marketValue);
     } else if (opType === 'dividend') {
       if (!etf || parseFloat(amount) < 0) return;
@@ -1107,7 +1106,12 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
       op.etf = etf;
       op.amount = parseFloat(amount) || 0;
       op.costBasis = parseFloat(costBasis) || 0;
-      if (!editing) newCurrentValues[etf] = r2(Math.max(0, (newCurrentValues[etf] || 0) - op.amount));
+      if (nq > 0) op.qty = nq;
+      if (nq > 0 && demandeAvant && detenues > 0) op.qtyAvant = detenues;
+      if (!editing) {
+        newCurrentValues[etf] = valeurApresVente({ valeur: newCurrentValues[etf], montant: op.amount, detenues, vendues: nq,
+          date, dateValeurs: data.currentValuesDate });
+      }
     }
     const operations = editing
       ? data.operations.map(o => o.id === initial.id ? op : o)
@@ -1144,6 +1148,44 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
     ? (parseFloat(amount) || 0) === 0
     : (parseFloat(marketValue) || 0) === 0;
 
+  // Les champs, montés une fois et rangés selon le type : seuls, ou « Parts » à côté du montant (motif des actifs physiques).
+  const avecParts = opType === 'purchase' || opType === 'sale' || opType === 'gift';
+  const champParts = (
+    <>
+      <label className="label">{opType === 'sale' ? 'Parts vendues' : 'Parts'}</label>
+      <AmountInput value={qty} onChange={changerQty} className="input" placeholder={opType === 'sale' ? '0' : 'Facultatif'} noNegative />
+    </>
+  );
+  const champMontant = (
+    <div>
+      <label className="label">{amountLabel.replace(' (€)', '')}<AideChamp>{opType === 'dividend' && 'Le cash sera crédité sur le compte (sans gonfler le « versé »).'}</AideChamp></label>
+      <div className="unite-eur"><AmountInput value={amount} onChange={(n) => setAmount(n)} className="input" placeholder="0.00" /></div>
+    </div>
+  );
+  const champValeur = (
+    <div>
+      <label className="label">Valeur de marché<AideChamp>À la réception, stockée pour l'historique. Le coût d'acquisition reste à 0 € (tu n'as rien déboursé).</AideChamp></label>
+      <div className="unite-eur"><AmountInput value={marketValue} onChange={(n) => setMarketValue(n)} className="input" placeholder="0.00" /></div>
+    </div>
+  );
+  // Les pastilles de résultat, comme la vente d'un actif physique. Vente : « — » tant que ce n'est pas calculable. Achat et
+  // réception : rien sans les parts, et le seul prix d'une part quand l'app ignore combien on en avait.
+  const montant = parseFloat(opType === 'gift' ? marketValue : amount) || 0;
+  const apres = avant.qty === null ? null : avant.qty + nq;
+  const venteLisible = nq > 0 && detenues > 0 && nq <= detenues + 1e-9;
+  const realise = r2(montant - (parseFloat(costBasis) || 0));
+  const cellules = opType === 'sale'
+    ? [{ label: 'Montant payé', court: 'Payé', value: costBasis === '' ? '—' : `${fmt(costBasis)} €` },
+      { label: 'Après la vente', court: 'Après', value: venteLisible ? partsTxt(detenues - nq) : '—' },
+      costBasis === '' || !montant ? { label: 'Plus-value réalisée', court: 'Réalisé', value: '—' }
+        : { label: 'Plus-value réalisée', court: 'Réalisé', value: `${realise > 0 ? '+' : ''}${fmt(realise)} €`,
+          classe: realise > 0 ? 'value-positive' : realise < 0 ? 'value-negative' : '' }]
+    : avecParts && nq > 0 && montant > 0
+      ? [{ label: "Prix d'une part", value: `${fmt(montant / nq)} €` },
+        apres !== null && { label: opType === 'gift' ? 'Après la réception' : "Après l'achat", court: 'Après', value: partsTxt(apres) },
+        apres !== null && { label: 'Prix de revient', court: 'Revient', value: `${fmt((avant.cost + (opType === 'gift' ? 0 : montant)) / apres)} €` }]
+      : [];
+
   return (
     <form noValidate onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Sélecteur de type — grille 2 cols */}
@@ -1177,29 +1219,27 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
         </div>
       )}
 
-      {/* Montant — pour deposit / purchase / dividend / sale */}
-      {needsAmount && (
-        <div>
-          <label className="label">{amountLabel.replace(' (€)', '')}<AideChamp>{opType === 'dividend' && 'Le cash sera crédité sur le compte (sans gonfler le « versé »).'}</AideChamp></label>
-          <div className="unite-eur"><AmountInput value={amount} onChange={(n) => setAmount(n)} className="input" placeholder="0.00" /></div>
+      {/* Parts détenues : demandées une seule fois par support ancien, à sa première vente. */}
+      {demandeAvant && (
+        <div className="field-grid">
+          <div>
+            <label className="label">Parts détenues<AideChamp>Avant la vente, comme ton courtier les affiche. Demandé une seule fois : ensuite, l'app les compte.</AideChamp></label>
+            <AmountInput value={qtyAvant} onChange={changerQtyAvant} className="input" placeholder="Avant la vente" noNegative />
+          </div>
+          <div>{champParts}</div>
         </div>
       )}
+      {demandeAvant || !avecParts ? (needsAmount && champMontant)
+        : <div className="field-grid"><div>{champParts}</div>{opType === 'gift' ? champValeur : champMontant}</div>}
 
-      {/* Coût d'acquisition vendu — uniquement pour sale */}
-      {opType === 'sale' && (
+      {/* Le coût d'une vente ne se saisit plus : il se corrige, en rouvrant l'opération. */}
+      {opType === 'sale' && editing && (
         <div>
           <label className="label">Coût d'acquisition de la part vendue<AideChamp>Combien tu avais investi pour la part que tu revends. La différence avec le montant récupéré devient ton gain réalisé.</AideChamp></label>
-          <div className="unite-eur"><AmountInput value={costBasis} onChange={(n) => setCostBasis(n)} className="input" placeholder="0.00" /></div>
+          <div className="unite-eur"><AmountInput value={costBasis} onChange={(n) => setCoutSaisi(n)} className="input" placeholder="0.00" /></div>
         </div>
       )}
-
-      {/* Valeur de marché — uniquement pour gift */}
-      {opType === 'gift' && (
-        <div>
-          <label className="label">Valeur de marché à la réception<AideChamp>Stockée pour l'historique. Le coût d'acquisition reste à 0 € (tu n'as rien déboursé).</AideChamp></label>
-          <div className="unite-eur"><AmountInput value={marketValue} onChange={(n) => setMarketValue(n)} className="input" placeholder="0.00" /></div>
-        </div>
-      )}
+      {cellules.length > 0 && <IndicateursFenetre cellules={cellules} />}
 
       <div className="form-actions" style={{ marginTop: 4 }}>
         <button type="submit" className="btn btn-accent btn-lg">
@@ -1462,8 +1502,10 @@ function UpdateAllValuesModal({ ctx, onClose }) {
                       {/* Maquette C' : pas de pastille de couleur sur la ligne du support ; le nom sur une ligne, le libellé
                           secondaire DESSOUS (ils ne se disputent plus la largeur). */}
                       <span className="maj-sup-t">
-                        <NomSupport etf={e} Balise="b" />
-                        <LibelleSupport etf={e} />
+                        <NomSupportBulle etf={e} className="support-nom-tip--deux">
+                          <NomSupport etf={e} Balise="b" />
+                          <LibelleSupport etf={e} />
+                        </NomSupportBulle>
                       </span>
                       <DeltaMontant valeur={deltaDuSupport(p, e)} />
                     </span>
@@ -1554,8 +1596,10 @@ function UpdateValuesForm({ data, onSubmit, onDirtyChange, showToast }) {
           <div key={e.id} className="maj-sup">
             <span className="maj-sup-lbl">
               <span className="maj-sup-t">
-                <NomSupport etf={e} Balise="b" />
-                <LibelleSupport etf={e} />
+                <NomSupportBulle etf={e} className="support-nom-tip--deux">
+                  <NomSupport etf={e} Balise="b" />
+                  <LibelleSupport etf={e} />
+                </NomSupportBulle>
               </span>
               <DeltaMontant valeur={deltaDuSupportSeul(e)} />
             </span>
@@ -2043,7 +2087,8 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
     }
     const valeursFinales = { ...(data.currentValues || {}) };
     achats.forEach((s) => {
-      ops.push({ id: uid(), type: 'purchase', date: todayIso(), etf: s.id, amount: r2(s.cost) });
+      // Les parts achetées sont GARDÉES (30/12/2026) : le plan les connaît, et l'app en a besoin pour la vente suivante.
+      ops.push({ id: uid(), type: 'purchase', date: todayIso(), etf: s.id, amount: r2(s.cost), qty: s.qty });
       // Convention d'`AddOperationForm` : un achat GONFLE la valorisation.
       valeursFinales[s.id] = r2((Number(valeursFinales[s.id]) || 0) + s.cost);
     });
@@ -2112,8 +2157,7 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                   {' '}sera investie, le reste demeure non investi.
                 </div>
               )}
-              {/* ⚠️ Ni cadre ni séparateurs de lignes : la maquette pose un simple
-                  jeu de colonnes, et le seul filet est celui du total. */}
+              {/* Un filet entre les supports, pas de cadre (maquette du 30/12/2026, piste C). */}
               <div className="cp-tableau">
                 <div className="cp-tableau-tete">
                   <span />
@@ -2123,25 +2167,26 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                   <span><span className="cp-th-long">Prix d'une part (€)</span><span className="cp-th-court">Prix (€)</span><AideChamp>Le prix d'une part est demandé pour chaque support qui porte une cible non nulle. La valorisation et sa date ne sont enregistrées que si une valeur a changé.</AideChamp></span>
                 </div>
                 {etfs.map((e) => {
-                  const saisie = valeurSaisie(valeurAffichee(e));
-                  const stockee = Number((data.currentValues || {})[e.id]) || 0;
-                  const delta = saisie === null ? 0 : r2(saisie - stockee);
                   return (
                     <div key={e.id} className="cp-tableau-ligne">
                       <span className="cp-lbl">
                         {/* Plus de point de couleur à l'étape 1 (15/11/2026, décision de l'utilisateur) : on y saisit des
                             valeurs, le point n'y servait pas. L'étape 2 garde les siens. */}
-                        <b>{supportName(e)}</b>
-                        <span className="cp-lbl-sec"><LibelleSupport etf={e} prefixe=" — " /></span>
-                        {/* Le delta se lit SUR LA LIGNE du support, pas seulement
-                            au total : c'est là qu'on vient de taper. */}
-                        {delta !== 0 && <DeltaMontant valeur={delta} />}
+                        <NomSupportBulle etf={e}>
+                          <NomSupport etf={e} Balise="b" />
+                          <LibelleSupport etf={e} className="cp-lbl-sec" prefixe=" — " />
+                        </NomSupportBulle>
+                        {/* ⚠️ Pas de delta sur la ligne (30/12/2026, décision de l'utilisateur) : au téléphone il n'a pas la
+                            place à droite du nom, et dessous il faisait monter le texte pendant la saisie. Il reste au
+                            total. Les fenêtres de mise à jour des valeurs gardent le leur, à droite du nom. */}
                       </span>
-                      <input type="text" inputMode="decimal" className="input num" value={valeurAffichee(e)}
+                      <input type="text" inputMode="decimal" className="input num" placeholder="0.00"
+                        aria-label={`Valeur actuelle : ${supportName(e)}`} value={valeurAffichee(e)}
                         onFocus={selectionnerAuFocus}
                         onChange={(ev) => setValeurs((v) => ({ ...v, [e.id]: nettoyerMontant(ev.target.value) }))} />
                       {aUneCible(e) ? (
-                        <input type="text" inputMode="decimal" className={`input num${refusPrix && (valeurSaisie(prixAffiche(e)) || 0) <= 0 ? ' input-erreur' : ''}`} value={prixAffiche(e)}
+                        <input type="text" inputMode="decimal" className={`input num${refusPrix && (valeurSaisie(prixAffiche(e)) || 0) <= 0 ? ' input-erreur' : ''}`} placeholder="0.00"
+                          aria-label={`Prix d'une part : ${supportName(e)}`} value={prixAffiche(e)}
                           onFocus={selectionnerAuFocus}
                           onChange={(ev) => setPrix((p) => ({ ...p, [e.id]: nettoyerMontant(ev.target.value) }))} />
                       ) : (

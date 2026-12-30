@@ -1266,6 +1266,8 @@ input[type="month"] {
 .ct-cel--anneau { display: flex; align-items: center; gap: 9px; }
 /* Case qui porte une bulle (reste à pointer, 16/11/2026) : déclencheur textuel d'InfoTip, sans le padding de 9 px des mentions. */
 .ct-cel.ct-cel-bulle { padding: 0; cursor: pointer; }
+.ct-cel-souligne small > span { text-decoration: underline dotted; text-decoration-color: rgba(255,255,255,0.7); text-underline-offset: 2px; }
+.ct-cel-souligne small { padding-bottom: 3px; margin-bottom: -3px; } /* sinon le pointillé, sous la ligne, est rogné (overflow: hidden) */
 .ct-cel.ct-cel-bulle:focus-visible { outline: 2px solid rgba(255,255,255,0.7); outline-offset: 3px; border-radius: 6px; }
 .ct-anneau { flex: none; display: block; }
 .ct-cel-tx { min-width: 0; flex: 1; }
@@ -1885,6 +1887,9 @@ input[type="month"] {
 .pastilles-cc > .pastille-cc:only-child .pcc-long { display: inline; }
 .pastilles-cc > .pastille-cc:only-child .pcc-court { display: none; }
 .pastille-cc b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+/* Enveloppe, très petits téléphones : sans les icônes, « Non investi » et « Màj » tiennent à 320 px (petits montants). Deux moitiés ÉGALES à toutes
+   les largeurs, alignées sur les deux chiffres de la carte : « Non investi » reste faible (décision de l'utilisateur, 30/12/2026). */
+@media (max-width: 360px) { .pastilles-cc--env .pastille-cc { padding: 0 8px; gap: 4px; } .pastilles-cc--env .pastille-cc-ico { display: none; } }
 .pastille-cc-tr { cursor: pointer; }
 .pastille-cc-tr .pastille-cc-ico { color: var(--tr-clair); } /* exception TR, cf. --tr-clair */
 .pastille-cc-chev { color: var(--text-subtle); font-size: 16px; line-height: 1; margin-left: -2px; }
@@ -2635,7 +2640,6 @@ button.stat-card {
 @media (hover: hover) { .support-edit-row:hover { background: var(--surface-alt); } }
 .support-edit-dot { width: 16px; height: 16px; border-radius: 5px; flex-shrink: 0; }
 .support-edit-name { font-size: 14px; font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.support-edit-lbl { font-weight: 400; color: var(--text-muted); font-size: 12px; }
 .support-edit-cible { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Maquette C' (fenReglagesEnv, 15/11/2026) : la liste des supports en groupe gris, ligne entière cliquable. */
@@ -2649,11 +2653,11 @@ button.stat-card {
 }
 @media (hover: hover) { .supports-groupe .support-edit-row:hover { background: var(--surface-hover); } }
 .supports-groupe .support-edit-dot { width: 10px; height: 10px; border-radius: 3px; }
-.supports-groupe .support-edit-name { display: grid; gap: 1px; white-space: normal; }
-.support-edit-l1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.support-edit-l1 b { font-weight: 500; font-size: 14px; }
-.supports-groupe .support-edit-lbl { font-size: 13px; font-weight: 500; }
-.support-edit-complet { font-size: 12px; font-weight: 500; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.supports-groupe .support-edit-name { display: grid; gap: 1px; white-space: normal; overflow: visible; }
+.support-edit-l1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Coupé en largeur seulement : en hauteur, la zone à toucher du nom (.infotip-txt, 9 px de plus en haut et en bas) reste entière. */
+@supports (overflow: clip) { .support-edit-l1 { overflow-x: clip; overflow-y: visible; } }
+.support-edit-part { font-size: 12px; font-weight: 400; color: var(--text-muted); white-space: nowrap; }
 .supports-groupe .support-edit-cible { font-size: 14px; font-weight: 500; color: var(--text); }
 /* (`.support-edit-chev` retiré le 26/11/2026, 2ᵉ temps d'A3 : le chevron des supports est devenu un crayon, `.tx-edit`.) */
 .support-total { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 35px 12px 11px; font-size: 14px; } /* 35 px à droite : le total tombe sur la colonne des cibles, qui s'arrête avant le chevron des lignes (11 + 14 + 10) ; 11 à gauche, comme les lignes (16/11/2026) */
@@ -4199,6 +4203,11 @@ button.stat-card {
 /* Les deux déclencheurs « en touchant » du portrait téléphone (nom d'un support,
    montant d'une charge) : un pointillé dit qu'on peut toucher. */
 .support-nom-tip, .charge-montant-tip { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
+/* Sur DEUX lignes (« Mettre à jour les valeurs », 30/12/2026) : les deux se touchent, seule la seconde — celle que la bulle
+   complète — porte le pointillé. Marge négative : même cible au doigt, même hauteur de ligne. */
+.maj-sup-t > .support-nom-tip--deux { display: grid; gap: 1px; justify-self: start; min-width: 0; max-width: 100%; margin: -9px 0; text-decoration: none; }
+.support-nom-tip--deux > :last-child { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
+@supports (overflow: clip) { .maj-sup-lbl .support-nom-tip--deux > .maj-sup-court { overflow-x: clip; overflow-y: visible; } } /* sinon le pointillé, sous la ligne, est rogné */
 /* ⚠️ Dans la colonne flex du montant, `.infotip-txt` devient un bloc : son
    padding vertical (la cible au doigt) ferait GRANDIR la ligne de 18 pt. La
    marge négative le compense — même cible, même hauteur de ligne. */
@@ -4838,7 +4847,7 @@ button.stat-card {
 .maj-sup-lbl b { font-weight: 500; }
 .maj-sous-total { display: flex; justify-content: space-between; align-items: baseline;
   font-size: 12px; color: var(--text-muted);
-  border-top: 1px solid var(--border); margin-top: 8px; padding-top: 9px; }
+  border-top: 1px solid var(--border); padding-top: 9px; } /* pas de marge au-dessus du trait : elle décentrait la dernière ligne (7 px au-dessus, 14 en dessous, 30/12/2026) */
 /* Trait PLEIN et non pointillé : le pointillé était le seul de l'app. */
 .maj-sous-total b { color: var(--text); font-size: 13px; font-weight: 600; }
 /* ⚠️ AUCUNE couleur ici : elle vient de .value-positive / .value-negative, la
@@ -4884,7 +4893,6 @@ button.stat-card {
    l'application et le refus passe par un toast (`REFUS.valorisationsInchangees`).
    Cette note ne dépend plus d'aucun état, donc elle ne déplace plus rien. */
 .maj-note { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
-@media (max-width: 400px) { .maj-sup { grid-template-columns: 1fr 100px; } }
 
 .stale-tag {
   display: inline-block; font-size: 10px; font-weight: 700;
@@ -5151,9 +5159,9 @@ button.cp-seg-item { cursor: pointer; }
    sans lui, ses lignes seraient des enfants directs de `.cp-corps` et
    hériteraient de son intervalle de 16 px. */
 .cp-tableau { display: block; }
-.cp-tableau-tete, .cp-tableau-ligne { display: grid; grid-template-columns: 1fr 118px 118px; gap: 12px;
+.cp-tableau-tete, .cp-tableau-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 128px 128px; gap: 12px;
   align-items: center; }
-.cp-tableau-tete { padding-bottom: 4px; }
+.cp-tableau-tete { padding-bottom: 6px; }
 /* 🔴 ALIGNÉ À GAUCHE, comme `.label` — relevé par l'utilisateur le 13/08/2026 sur
    ses captures iPhone : « Valeur actuelle (€) » et « Prix d'une part (€) » avaient
    l'air alignés à droite alors que le CONTENU des champs, lui, s'aligne à gauche.
@@ -5163,34 +5171,19 @@ button.cp-seg-item { cursor: pointer; }
    ce que font les réglages du compte courant. Il n'y avait que ce `text-align`
    pour l'en distinguer. */
 .cp-tableau-tete span { font-size: 12px; font-weight: 500; color: var(--text-muted); }
-.cp-tableau-ligne { padding: 8px 0; }
+.cp-tableau-ligne { padding: 8px 0; border-top: 1px solid var(--border); }
 .cp-tableau-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-  border-top: 1px solid var(--border); padding-top: 9px; margin-top: 2px;
+  border-top: 1px solid var(--border); padding: 12px 0 4px;
   font-size: 12px; color: var(--text-muted); }
 .cp-tableau-total b { font-size: 13px; font-weight: 600; color: var(--text); }
-.cp-lbl { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; }
-.cp-lbl b { font-weight: 500; }
-/* 🔴 MÊME COMPORTEMENT QUE LA FENÊTRE DE MISE À JOUR SIMPLE quand une valeur
-   change — écart relevé par l'utilisateur le 13/08/2026 sur deux captures.
-   La cause : les règles de troncature sont portées par `.maj-sup-lbl .maj-sup-court`,
-   un sélecteur qui **n'atteint pas** `.cp-lbl`. Le libellé secondaire n'avait donc
-   ni `ellipsis` ni `nowrap`, et le delta n'avait pas `flex: none`.
-   **Mesuré avant/après** sur PUST (« Amundi PEA Nasdaq-100 UCITS ETF Acc ») : le
-   libellé passait de 1,7 ligne à 0,8, et le delta de 30 px à 15 — les deux se
-   coupaient en deux dès que le delta apparaissait, c'est-à-dire au moment précis
-   où l'on saisit.
-   ⚠️ On tronque le libellé **SECONDAIRE**, jamais le nom principal : c'est
-   exactement l'arbitrage du 11/08/2026 rappelé quinze lignes plus haut — un
-   secondaire tronqué est anodin (le ticker l'accompagne et identifie), un NOM
-   tronqué quand il est seul ampute ce qui dit sur quelle ligne on saisit. Le `<b>`
-   n'est pas touché ici, il continue de rétrécir et de passer à la ligne.
-   ⚠️ `display: none` en portrait reste posé plus bas : les colonnes y font 108/84 px
-   et le secondaire n'y tient pas. */
-.cp-lbl-sec { font-size: 12px; color: var(--text-muted); min-width: 0;
-  flex-shrink: 999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Le delta repoussé à DROITE du libellé et insécable — copié de
-   `.maj-sup-lbl .maj-delta`, même motif : identité à gauche, montant à droite. */
-.cp-lbl .maj-delta { margin-left: auto; flex: none; white-space: nowrap; }
+/* Le nom sur UNE ligne, comme les lignes de support : « WPEA — MSCI World », le libellé plus petit et gris ; ce qui dépasse
+   se coupe par « … » (30/12/2026, demande de l'utilisateur). Les champs ne rétrécissent jamais pour lui laisser de la place :
+   à 96 px au téléphone, « 24299.22 » était rogné. */
+.cp-lbl { display: block; min-width: 0; font-size: 14px; line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@supports (overflow: clip) { .cp-lbl { overflow-x: clip; overflow-y: visible; } } /* la zone à toucher du nom reste entière en hauteur */
+.cp-lbl b { font-weight: 600; }
+.cp-lbl-sec { font-size: 12px; color: var(--text-muted); }
 .cp-sanscible { text-align: right; color: var(--text-muted); }
 .cp-note { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin: 4px 0 0; }
 .cp-th-court { display: none; }
@@ -5363,9 +5356,7 @@ button.cp-seg-item { cursor: pointer; }
   /* Le rail prend toute la largeur, deux moitiés égales (maquette iPhone). */
   .cp-seg { display: flex; }
   .cp-seg-item { flex: 1; padding: 6px 0; }
-  .cp-tableau-tete, .cp-tableau-ligne { grid-template-columns: 1fr 108px 84px; gap: 8px; }
-  .cp-lbl { gap: 6px; }
-  .cp-lbl-sec { display: none; }
+  .cp-tableau-tete, .cp-tableau-ligne { grid-template-columns: minmax(0, 1fr) 100px 84px; gap: 8px; }
   .cp-th-long { display: none; }
   .cp-th-court { display: inline; }
   /* 🔴 16 px MINIMUM sur les champs : en dessous, iOS Safari zoome au focus
