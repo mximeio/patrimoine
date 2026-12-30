@@ -781,7 +781,7 @@ function ChargesModal({ ctx, onClose }) {
             );
           })()}
 
-          {/* Synthèse : une carte grise par personne, comme « Mettre à jour les valeurs ». */}
+          {/* Synthèse : un titre par personne, puis ses lignes, comme « Mettre à jour les valeurs ». */}
           <h3 className="settings-group-title">Synthèse — {active.name}<AideChamp>La provision du livret est arrondie aux 5 € supérieurs, le PEA aux 5 € inférieurs, et le tampon garde au moins 300 € sur le compte courant.</AideChamp></h3>
           {people.map((p, i) => {
             // Répartition de « Il reste » (déjà net du virement et de la provision, qui sont dans « À payer »).
@@ -813,7 +813,7 @@ function ChargesModal({ ctx, onClose }) {
           })}
         </>
       ) : (
-        /* ---- Vue Comparaison : une carte grise par personne, scénarios en lignes ---- */
+        /* ---- Vue Comparaison : un tableau par personne, scénarios en lignes ---- */
         <div className="cmp-d1">
           {people.map((p, i) => (
             <div key={p.id} className="ch-carte cmpp">

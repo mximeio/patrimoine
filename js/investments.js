@@ -1306,27 +1306,22 @@ function supportsParValeur(data) {
   return sortByNumber((data && data.etfs) || [], e => Number(cur[e.id]) || 0);
 }
 
+// Les enveloppes dépliées à l'ouverture de « Mettre à jour les valeurs » de toutes : aucune, sauf s'il n'y en a qu'une.
+function enveloppesOuvertesAuDepart(enveloppes) {
+  return enveloppes.length === 1 ? { [enveloppes[0].id]: true } : {};
+}
+
 function UpdateAllValuesModal({ ctx, onClose }) {
   const { user, portfolios, showToast } = ctx;
   // MÊME expression que la liste « Mes enveloppes » : l'ordre et les couleurs
   // doivent coïncider avec l'écran du dessous, sinon on lit deux listes.
   const ordonnees = sortByNumber(portfolios, p => computePortfolioStats(p.data).totalValue);
   const [saisie, setSaisie] = useState({});
-  // TOUT est déplié à l'ouverture. *La règle « les plus anciennes sont dépliées »
-  // a existé du matin au soir du 09/08/2026, puis a été retirée avec l'affichage
-  // des dates — décision de l'utilisateur. Motif : la date ne servait qu'à
-  // expliquer le repliage, et sur des enveloppes toutes valorisées le même jour
-  // elle n'était que du bruit. ⚠️ Ne pas remettre l'ouverture par ancienneté
-  // SANS remettre la date : c'est la seule combinaison qui laisse un
-  // comportement sans explication visible à l'écran.*
-  // Le repliage MANUEL reste disponible : sur une longue liste, on ferme ce
-  // qu'on a fait. Initialiseur paresseux pour que ce repliage ne soit pas
-  // annulé au rafraîchissement suivant.
-  const [ouvertes, setOuvertes] = useState(() => {
-    const o = {};
-    ordonnees.forEach(p => { o[p.id] = true; });
-    return o;
-  });
+  // Tout est REPLIÉ à l'ouverture (30/12/2026, demande de l'utilisateur) : on voit toutes les enveloppes et le total, puis on
+  // ouvre celle qu'on met à jour. Une enveloppe seule s'ouvre d'office : la replier n'ajouterait qu'un appui.
+  // (Tout déplié du 09/08 au 30/12/2026. ⚠️ Pas d'ouverture par ancienneté sans afficher la date.)
+  // Initialiseur paresseux : ce qu'on ouvre ou referme n'est pas annulé au rafraîchissement suivant.
+  const [ouvertes, setOuvertes] = useState(() => enveloppesOuvertesAuDepart(ordonnees));
 
   // LE calcul qui décide des écritures — fonction pure, testée (compute.js).
   const modifiees = enveloppesModifiees(ordonnees, saisie);
@@ -1487,7 +1482,7 @@ function UpdateAllValuesModal({ ctx, onClose }) {
               <span className={`maj-chev${ouverte ? ' open' : ''}`}><Icon name="chevronDown" size={12} /></span>
             </button>
             {ouverte && (
-              <div style={{ marginTop: 6 }}>
+              <div className="maj-env-lignes">
                 {supportsParValeur(p.data).map(e => (
                   <div key={e.id} className="maj-sup">
                     <span className="maj-sup-lbl">
@@ -2251,14 +2246,9 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                   donc on rencontrait « Assiette 0,69 € » AVANT d'avoir rien saisi — un
                   chiffre qui ne veut encore rien dire. Maintenant on tape, puis on voit la
                   conséquence juste en dessous.
-                  ⚠️ Aucun CSS à changer : les deux cartes sont en `flex: 1`, donc inverser
-                  l'ordre du DOM suffit — à gauche en desktop, en premier en portrait.
                   ⚠️ Écart assumé avec la maquette, qui pose l'assiette en premier. */}
               <div className="cp-duo">
-                {/* ⚠️ Plus de `cp-carte--saisie` : la carte de saisie ne se teinte
-                    plus (13/08/2026). Le champ blanc bordé suffit à dire qu'on y
-                    tape — cf. le commentaire de `styles.css`. */}
-                <div className="cp-carte">
+                <div>
                   <label className="cp-carte-lbl">Versement prévu (€)</label>
                   <input type="text" inputMode="decimal" className="input num cp-versement" value={versement}
                     onFocus={selectionnerAuFocus}
@@ -2268,7 +2258,7 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                       plan répartit déjà le seul cash, et la carte d'assiette le montre en
                       clair juste à côté (« 0 € versés + 0.69 € non investi »). */}
                 </div>
-                <div className="cp-carte">
+                <div className="cp-assiette">
                   <div className="cp-carte-lbl">Assiette à répartir</div>
                   <div className="cp-carte-val num">{fmt(plan.investissable)} €</div>
                   <div className="cp-carte-detail">
@@ -2477,11 +2467,11 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
 
               {!!plan.steps.length && (
                 <>
-                  <div className="cp-synthese">
-                    <div><span>Investi</span><b className="num">{fmt(plan.invested)} €</b></div>
-                    <div><span>Reliquat non investi</span><b className="num">{fmt(plan.left)} €</b></div>
-                    <div><span>Écart maximal</span><b className="num">{fmt(ecartMax)} pt</b></div>
-                  </div>
+                  <IndicateursFenetre cellules={[
+                    { label: 'Investi', value: `${fmt(plan.invested)} €` },
+                    { label: 'Non investi', value: `${fmt(plan.left)} €` },
+                    { label: 'Écart max', value: `${fmt(ecartMax)} pt` },
+                  ]} />
 
                   {plan.left < 0 ? (
                     <div className="cp-etat cp-etat--rouge">

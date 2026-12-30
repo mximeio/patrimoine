@@ -422,7 +422,8 @@ input[type="month"] {
   .modal .modal-header + .modal-body { padding-top: 0; } /* 24 px tout autour de l'icône (choix de l'utilisateur, 15/11/2026) */
 }
 .btn-icon.modal-x { width: 36px; height: 36px; border-radius: 50%; background: var(--surface-alt); flex: none; }
-.modal-body { padding: 24px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* `--bord-fen` : la marge des côtés du contenu. Le liseré d'une ligne modifiée se pose au bord de la fenêtre, à -1 fois cette valeur. */
+.modal-body { --bord-fen: 24px; padding: var(--bord-fen); overflow-y: auto; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 /* Pied FIGÉ optionnel (prop `footer` de Modal, 09/08/2026) : symétrique de
    .modal-header — même flex-shrink, même fond, un liseré côté corps. Il n'existe
    que si la prop est passée, donc aucune modale existante n'est affectée.
@@ -716,14 +717,6 @@ input[type="month"] {
 .cmpp-tab td.cmpp-sc, .cmpp-tab th.cmpp-sc { position: sticky; left: 0; background: var(--surface); text-align: left; font-weight: 500; z-index: 2; min-width: 92px; box-shadow: 1px 0 0 var(--border); }
 .cmpp-tab tr.ref td { background: var(--accent-light); }
 .cmpp-tab tr.ref td.cmpp-sc { background: var(--accent-light); color: var(--accent); }
-/* Survol des lignes (convention de l'app) ; la ligne de référence garde son
-   fond indigo pour rester repérable. */
-@media (hover: hover) {
-.cmpp-tab tbody tr:hover td,
-.cmpp-tab tbody tr:hover td.cmpp-sc { background: var(--surface-alt); }
-.cmpp-tab tbody tr.ref:hover td,
-.cmpp-tab tbody tr.ref:hover td.cmpp-sc { background: var(--accent-light); }
-}
 .cmpp-tab td .v { display: block; font-weight: 500; color: var(--text); line-height: 1.2; }
 .cmp-delta { display: block; font-size: 12px; font-weight: 400; margin-top: 4px; }
 .cmp-delta.down { color: var(--danger-fonce); }
@@ -834,8 +827,10 @@ input[type="month"] {
 .settings-group-title .ch-total { margin-left: auto; padding-right: 30px; font-size: 13px; font-weight: 600; color: var(--text-light); font-variant-numeric: tabular-nums; } /* 30 px = écart 8 + colonne du crayon 22 : le « € » du total tombe sur celui des lignes */
 .ch-ajout { margin-top: 10px; }
 .ch-vide { padding: 14px 0; font-size: 13px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
-.ch-carte { background: var(--surface-alt); border-radius: var(--r-touche); padding: 2px 14px 4px; }
-.ch-carte + .ch-carte { margin-top: 10px; }
+/* Une personne = un titre, puis ses lignes entre des traits, sur fond blanc (30/12/2026, CLAUDE.md §7 point 7 bis). Le prénom reste à
+   14 px : sous « Synthèse — … » (15 px), il est un sous-titre. */
+.ch-carte { border-bottom: 1px solid var(--border); }
+.ch-carte + .ch-carte { margin-top: 16px; }
 .ch-carte-tete { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .ch-carte-tete b { font-size: 14px; font-weight: 600; }
 .ch-reste { margin-left: auto; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -844,12 +839,13 @@ input[type="month"] {
 .ch-carte-l { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; border-top: 1px solid var(--border); }
 .ch-carte-l span:first-child { color: var(--text-light); }
 .ch-carte-l span:last-child { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* Comparaison dans une carte grise : le tableau garde son fond (sa colonne figée), intitulés en clair. */
-.ch-carte.cmpp { border: 0; overflow: hidden; padding-bottom: 8px; }
+/* Comparaison : la première colonne est figée et porte un fond PLEIN, sinon les montants passent dessous au défilement. */
+.ch-carte.cmpp { border-width: 0 0 1px; border-radius: 0; background: none; }
 .ch-carte.cmpp .cmpp-tab th { font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; padding: 6px 8px; }
 .ch-carte.cmpp .cmpp-tab td { font-size: 13px; padding: 9px 8px; }
-.ch-carte.cmpp .cmpp-tab td.cmpp-sc, .ch-carte.cmpp .cmpp-tab th.cmpp-sc { background: var(--surface-alt); padding-left: 0; box-shadow: none; }
-.ch-carte.cmpp .cmpp-tab tr.ref td, .ch-carte.cmpp .cmpp-tab tr.ref td.cmpp-sc { background: transparent; }
+.ch-carte.cmpp .cmpp-tab td.cmpp-sc, .ch-carte.cmpp .cmpp-tab th.cmpp-sc { background: var(--surface); padding-left: 0; box-shadow: none; }
+.ch-carte.cmpp .cmpp-tab th:last-child, .ch-carte.cmpp .cmpp-tab td:last-child { padding-right: 0; }
+.ch-carte.cmpp .cmpp-tab tr.ref td, .ch-carte.cmpp .cmpp-tab tr.ref td.cmpp-sc { background: var(--surface); }
 .ch-carte.cmpp .cmpp-tab tr.ref td.cmpp-sc { color: var(--accent); }
 .ch-carte.cmpp .cmpp-tab tbody tr td { border-top: 1px solid var(--border); }
 .charge-badge { width: 24px; height: 24px; font-size: 11px; }
@@ -1696,13 +1692,16 @@ input[type="month"] {
    récurrents. La zone de suppression (l'encadré rouge de la v1185) est RETIRÉE le 26/11/2026 : toute suppression d'une
    fenêtre passe par la corbeille à droite d'« Enregistrer » (`.form-actions > .btn-delete-line`). ── */
 .modal .maj-total b { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
-/* « Mettre à jour les valeurs » façon maquette C' (fenValeurs, 15/11/2026) : enveloppe en groupe gris sans bordure, lignes de
-   support à deux étages (nom, libellé dessous) séparées d'un filet, sous-total en tête. */
-.modal .maj-env { background: var(--surface-alt); border: 0; border-radius: var(--r-touche); padding: 4px 14px; }
-.modal .maj-env-nom { font-weight: 600; font-size: 14px; }
-.modal .maj-env-montant { font-size: 14px; font-weight: 600; }
+/* « Mettre à jour les valeurs » façon maquette C' (fenValeurs, 15/11/2026) : lignes de support à deux étages (nom, libellé
+   dessous) séparées d'un filet, sous-total en tête. 🔴 DES LIGNES NE SONT JAMAIS DANS DU GRIS NI DANS UN CADRE (30/12/2026, règle
+   de l'utilisateur, CLAUDE.md §7 point 7 bis) : une enveloppe est un titre de groupe de 15 px, ses supports entre des traits. */
+.modal .maj-env { background: none; border: 0; border-radius: 0; padding: 0; margin-bottom: 0; overflow: visible; }
+.modal .maj-env-nom, .modal .maj-env-montant { font-weight: 500; font-size: 14px; } /* comme dans « Mes enveloppes » (30/12/2026) : repliée, c'est une ligne de liste, pas un titre */
+.modal .maj-env-head { min-height: 48px; }
+.modal .maj-env-lignes, .modal .maj-env:not(:has(.maj-env-lignes)) { border-bottom: 1px solid var(--border); }
+.modal .maj-env:has(.maj-env-lignes) + .maj-env { margin-top: 16px; }
+.modal .maj-env--modifiee::before { left: calc(-1 * var(--bord-fen)); }
 .modal .maj-sup { border-top: 1px solid var(--border); min-height: 56px; padding: 6px 0; }
-.modal .maj-sup:first-child { margin-top: -2px; }
 .modal .maj-sup .input { height: 42px; text-align: right; }
 .maj-sup-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .maj-sup-t b { font-size: 14px; font-weight: 500; }
@@ -1870,6 +1869,7 @@ input[type="month"] {
 /* … et elle commence par un trait, comme toutes les listes de l'app (trait en haut, aucun en bas) ; elle était la seule sans. */
 .ind-fen + .section-block .tx-list:has(.tx-row) { border-top: 1px solid var(--border); }
 .ind-fen-cel { min-width: 0; padding: 8px 10px; /* 10 px de côté, comme les pastilles : « +1 431.00 € » tient à 375 px (78 px pour 76) */ border-radius: var(--r-touche); background: var(--surface-alt); border: 1px solid var(--border); }
+@media (max-width: 360px) { .ind-fen-cel { padding: 8px 6px; } } /* « Non investi » entier à 320 px */
 .ind-fen-cel small { display: block; font-size: 12px; font-weight: 500; color: var(--text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ind-fen-cel b { display: block; margin-top: 1px; font-size: 13px; font-weight: 600; /* 13 px partout, comme les pastilles du compte (15/11/2026) */ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pastille-cc {
@@ -3884,14 +3884,15 @@ button.stat-card {
 .restore-confirm .rc-summary { font-size: 12px; color: var(--text-muted); margin: 0 0 9px; }
 .restore-confirm .rc-summary b { color: var(--accent); }
 .restore-confirm .rc-head {
-  display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 0 12px 6px;
+  display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 0 0 6px;
   font-size: 12px; font-weight: 500; color: var(--text-muted); /* en clair, plus de capitales (15/11/2026) */
 }
 .restore-confirm .rc-head span:nth-child(2), .restore-confirm .rc-head span:nth-child(3) { text-align: right; }
-.restore-confirm .rc-grid { border: 1px solid var(--border); border-radius: var(--r-touche); overflow: hidden; }
+/* Des lignes entre des traits, sans cadre ni fond gris (30/12/2026, CLAUDE.md §7 point 7 bis). */
+.restore-confirm .rc-grid { border: solid var(--border); border-width: 1px 0; }
 .restore-confirm .rc-r {
   display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px;
-  padding: 8px 12px; font-size: 12px;
+  padding: 10px 0; font-size: 12px; position: relative;
 }
 .restore-confirm .rc-r + .rc-r { border-top: 1px solid var(--border); }
 .restore-confirm .rc-r .gl { color: var(--text); font-weight: 600; }
@@ -3900,7 +3901,9 @@ button.stat-card {
 .restore-confirm .rc-r.eq .gb { color: var(--text-muted); font-weight: 600; }
 /* v560 — rubrique modifiée : fin liseré indigo à gauche + valeur restaurée
    en accent (charte de l'app), sans fond coloré (fini l'ambre/brun). */
-.restore-confirm .rc-r.chgd { box-shadow: inset 3px 0 0 var(--accent); }
+.restore-confirm .rc-r.chgd::before, .restore-confirm .rc-r.chgd-count::before {
+  content: ''; position: absolute; left: calc(-1 * var(--bord-fen)); top: 0; bottom: 0; width: 3px; background: var(--accent);
+}
 .restore-confirm .rc-r.chgd .gb { color: var(--accent); }
 /* 05/08/2026 — LA LIGNE DE COMPTAGE, et le liseré ROUGE qui l'accompagne.
    🔴 Elle existe parce que la comparaison en euros est AVEUGLE à un historique
@@ -3915,14 +3918,13 @@ button.stat-card {
   color: var(--text-muted); font-weight: 500;
 }
 .restore-confirm .rc-counts b { color: var(--danger-fonce); font-weight: 600; }
-.restore-confirm .rc-r.chgd-count { box-shadow: inset 3px 0 0 var(--danger); }
+.restore-confirm .rc-r.chgd-count::before { background: var(--danger); }
 .restore-confirm .rc-r.chgd-count .gb { color: var(--danger-fonce); }
-.restore-confirm .rc-r.total { background: #f8fafc; font-weight: 600; }
+.restore-confirm .rc-r.total { font-weight: 600; }
 .restore-confirm .rc-r.total .gl, .restore-confirm .rc-r.total .gb { font-weight: 600; color: var(--text); }
 /* ⚠️ APRÈS la règle `.total` ci-dessus, qui force le noir : sans cette ligne le
    total gardait une valeur noire alors que son liseré passait au rouge. */
 .restore-confirm .rc-r.total.chgd-count .gb { color: var(--danger-fonce); }
-.restore-confirm .rc-r.detail { background: #fbfbfd; }
 .restore-confirm .rc-r.detail .gl { padding-left: 12px; color: var(--text-muted); font-weight: 500; font-size: 12px; }
 .restore-confirm .rc-r.detail .ga, .restore-confirm .rc-r.detail .gb { font-size: 12px; font-weight: 600; }
 .restore-confirm .rc-expand {
@@ -4344,7 +4346,8 @@ button.stat-card {
        haut et sur les côtés, la ligne d'appui de la barre en bas) : elle ne
        touche jamais le home indicator, donc pas de safe-area ici. Padding
        symétrique 16px → plus de grande bande blanche après les boutons. */
-    padding: 16px;
+    --bord-fen: 16px;
+    padding: var(--bord-fen);
   }
   .modal-header { padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px 16px; }
   .modal-foot { padding: 12px 16px; }
@@ -4410,7 +4413,8 @@ button.stat-card {
     /* padding bas = padding haut (16px), pas de safe-area : la modale flotte
        déjà à 12px du bas (overlay), donc le contenu reste au-dessus du home
        indicator. Évite la bande blanche sous la dernière card en paysage. */
-    padding: 16px 20px;
+    --bord-fen: 20px;
+    padding: 16px var(--bord-fen);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -5094,7 +5098,6 @@ button.stat-card {
    ============================================================ */
 .cp-cibles { font-size: 12px; color: var(--warning-fonce); margin-top: 6px; font-weight: 600; }
 
-.cp-etape { border: 1px solid var(--border); border-radius: var(--r-touche); padding: 12px; margin-bottom: 10px; position: relative; }
 /* ⚠️ `--ajustee` était défini DEUX FOIS dans ce fichier, ici et dans le bloc du
    relifting plus bas, avec des valeurs différentes. La seconde l'emportait, donc
    celle-ci ne servait à rien tout en donnant à lire le contraire. Une seule
@@ -5119,10 +5122,6 @@ button.stat-card {
    (« Le versement et les valeurs sont conservés ») : l'information est passée dans la
    confirmation du bouton, où elle arrive AVANT le geste au lieu d'être à deviner —
    et la fenêtre ne bouge plus, la note apparaissant/disparaissant avec le bloc. */
-.cp-synthese { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px;
-  background: var(--surface-alt); border-radius: var(--r-touche); margin-top: 4px; }
-.cp-synthese span { display: block; font-size: 12px; color: var(--text-muted); }
-.cp-synthese b { font-size: 14px; }
 .cp-etat { font-size: 12px; padding: 10px 12px; border-radius: var(--r-touche); margin: 10px 0 14px; }
 .cp-etat--rouge { background: var(--danger-light); color: var(--danger-fonce); }
 .cp-etat--vert { background: var(--success-light); color: var(--success-fonce); }
@@ -5130,7 +5129,6 @@ button.stat-card {
 
 @media (max-width: 640px) and (orientation: portrait) {
   .cp-achat { grid-template-columns: 1fr; align-items: stretch; }
-  .cp-synthese { grid-template-columns: 1fr; }
 }
 
 /* --- refonte en DEUX ÉTAPES (13/08/2026, maquette versement-design-3a) ---
@@ -5194,7 +5192,7 @@ button.cp-seg-item { cursor: pointer; }
 .cp-lbl-t { display: block; flex: 1 1 0; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @supports (overflow: clip) { .cp-lbl-t { overflow-x: clip; overflow-y: visible; } } /* la zone à toucher du nom reste entière en hauteur */
-.cp-lbl b { font-weight: 600; }
+.cp-lbl b { font-weight: 500; } /* la graisse d'un nom de support partout ailleurs (30/12/2026) */
 .cp-lbl-sec { font-size: 12px; color: var(--text-muted); }
 .cp-sanscible { text-align: right; color: var(--text-muted); }
 .cp-note { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin: 4px 0 0; }
@@ -5206,21 +5204,15 @@ button.cp-seg-item { cursor: pointer; }
    Quatre règles mortes partent avec lui (`.cp-rappel`, `.cp-rappel-ok`, `.cp-modifier`).
    Le retour se fait par l'onglet « 1 · Valeurs » — cf. le commentaire du JSX. */
 
-/* Les deux cartes : ce dont on dispose, ce qu'on ajoute */
-.cp-duo { display: flex; gap: 12px; }
-.cp-carte { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--r-touche); padding: 14px 15px; }
-/* ⚠️ `.cp-carte--saisie` A ÉTÉ SUPPRIMÉE le 13/08/2026 (fond `--surface-alt`), et la
-   classe est retirée du JSX avec elle. Elle teintait la carte « Versement prévu »
-   pour dire « ici tu saisis » — mais le champ est déjà blanc bordé, ce qui EST le
-   signal de saisie de l'app : deux signaux pour une seule chose.
-   ⚠️ La couleur, elle, n'était pas en cause (gris neutre de la palette, à ne pas
-   confondre avec le fond indigo retiré le même jour, celui-là hors charte) ; ce qui
-   l'était, c'est de teinter une carte pour un motif que rien d'autre dans l'app ne
-   teinte — aucun précédent de `--surface-alt` pour marquer « cette carte contient un
-   champ ». Décision de l'utilisateur. */
+/* Ce qu'on ajoute (un champ), puis ce dont on dispose : une ligne, le montant à droite et le détail dessous, entre deux traits
+   (30/12/2026 : plus de cadre dans la fenêtre, CLAUDE.md §7 point 7 bis). */
+.cp-duo { display: grid; gap: 12px; }
+.cp-assiette { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 12px;
+  border: solid var(--border); border-width: 1px 0; padding: 11px 0; }
+.cp-assiette .cp-carte-lbl { margin: 0; font-size: 14px; color: var(--text); }
+.cp-assiette .cp-carte-detail { grid-column: 1 / -1; margin-top: 2px; }
 .cp-carte-lbl { display: block; font-size: 13px; font-weight: 500; color: var(--text-light); margin-bottom: 6px; } /* comme un libellé de champ, plus de capitales (15/11/2026) */
-.cp-carte-val { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.cp-carte-val { font-size: 15px; font-weight: 600; }
 .cp-carte-detail { font-size: 12px; color: var(--text-muted); margin-top: 5px; line-height: 1.45; }
 .cp-carte-detail b { color: var(--text); }
 .cp-versement { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
@@ -5241,12 +5233,9 @@ button.cp-seg-item { cursor: pointer; }
 .cp-barre-cible { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff;
   opacity: .9; transform: translateX(-1px); }
 
-/* Cartes de support.
-   ⚠️ `overflow: hidden` + `background` explicite : copiés de `.maj-env`, ils font
-   que le liseré ci-dessous est ROGNÉ par le rayon de la carte, donc propre dans
-   les coins sans avoir à lui donner son propre `border-radius`. */
-.cp-etape { border: 1px solid var(--border); border-radius: var(--r-touche); padding: 12px 14px;
-  position: relative; overflow: hidden; background: var(--surface); }
+/* Les supports : des lignes entre des traits, plus des cartes (30/12/2026, CLAUDE.md §7 point 7 bis). La marge du bas annule l'intervalle
+   de `.cp-corps`, pour que les lignes se touchent. */
+.cp-etape { border-top: 1px solid var(--border); padding: 14px 0; margin-bottom: calc(-1 * var(--cp-ecart)); position: relative; }
 /* 🔴 SIGNAL D'UNE CARTE MODIFIÉE — ALIGNÉ SUR `.maj-env--modifiee` (mise à jour
    groupée), à la demande de l'utilisateur le 13/08/2026. **Un liseré indigo pleine
    hauteur, et RIEN D'AUTRE.**
@@ -5270,7 +5259,7 @@ button.cp-seg-item { cursor: pointer; }
      — il se superpose au padding, comme dans `.maj-env`.
    ⚠️ `top: 0; bottom: 0` et non `10px/10px` : pleine hauteur, préférence de
    l'utilisateur et forme de `.maj-env--modifiee`. */
-.cp-etape--ajustee::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+.cp-etape--ajustee::before { content: ""; position: absolute; left: calc(-1 * var(--bord-fen)); top: 0; bottom: 0;
   width: 3px; background: var(--accent); }
 /* 🔴 LA LIGNE QUE LA CASCADE A DÉPLACÉE — même liseré, en indigo PÂLE (13/08/2026,
    proposition de l'utilisateur, comparée aux deux autres candidates dans l'app avant
@@ -5289,7 +5278,7 @@ button.cp-seg-item { cursor: pointer; }
    à l'écran, assumé par l'utilisateur : « on n'est pas bête, on comprendra ».
    ⚠️ Les deux classes sont EXCLUSIVES côté JSX, et l'indigo plein gagne quand une
    ligne cumule les deux : on marque l'intervention, pas la conséquence. */
-.cp-etape--cascade::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+.cp-etape--cascade::before { content: ""; position: absolute; left: calc(-1 * var(--bord-fen)); top: 0; bottom: 0;
   width: 3px; background: var(--accent-pale); }
 .cp-tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cp-pastille { width: 8px; height: 8px; border-radius: 2px; flex: none; }
@@ -5350,10 +5339,6 @@ button.cp-seg-item { cursor: pointer; }
   font-size: 12px; color: var(--text-muted); }
 .cp-cibles { font-size: 12px; color: var(--warning-fonce); font-weight: 600; }
 .cp-reset { margin: 2px 0; }
-.cp-synthese { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px;
-  background: var(--surface-alt); border-radius: var(--r-touche); }
-.cp-synthese span { display: block; font-size: 12px; color: var(--text-muted); }
-.cp-synthese b { font-size: 14px; }
 .cp-etat { font-size: 12px; padding: 10px 12px; border-radius: var(--r-touche); }
 .cp-etat--rouge { background: var(--danger-light); color: var(--danger-fonce); }
 .cp-etat--vert { background: var(--success-light); color: var(--success-fonce); }
@@ -5362,7 +5347,7 @@ button.cp-seg-item { cursor: pointer; }
 /* ⚠️ La fenêtre empile ses blocs avec un intervalle constant — c'est ce qui
    donne son rythme à la maquette. Sans ça, chaque bloc doit gérer sa marge et
    elles finissent par diverger. */
-.cp-corps { display: flex; flex-direction: column; gap: 16px; }
+.cp-corps { --cp-ecart: 16px; display: flex; flex-direction: column; gap: var(--cp-ecart); }
 
 @media (max-width: 640px) and (orientation: portrait) {
   /* Le rail prend toute la largeur, deux moitiés égales (maquette iPhone). */
@@ -5374,7 +5359,6 @@ button.cp-seg-item { cursor: pointer; }
   /* 🔴 16 px MINIMUM sur les champs : en dessous, iOS Safari zoome au focus
      (§10). Et 44 px de haut sur les boutons −/+, la réserve d'Apple. */
   .cp-tableau-ligne .input { font-size: 16px; padding: 9px 8px; }
-  .cp-duo { flex-direction: column; }
   .cp-achat { gap: 10px; }
   /* 🔴 46 px de CADRE pour 44 px de BOUTON : la bordure de 1 px en haut et en
      bas est prise sur la hauteur intérieure. Mesuré — à 44 px de cadre, la
@@ -5392,16 +5376,7 @@ button.cp-seg-item { cursor: pointer; }
      ⚠️ `margin-left: 0` et `width: 100%` RESTENT : c'est ce qui lui donne sa
      ligne entière. Seul l'alignement du texte revient au défaut. */
   .cp-bilan { margin-left: 0; width: 100%; }
-  /* 🔴 LA SYNTHÈSE EN TROIS LIGNES, PAS EN SIX (13/08/2026, sur capture iPhone :
-     « tu peux peut-être faire mieux »). Empilée en une colonne, chaque mesure prenait
-     DEUX lignes — son libellé au-dessus de sa valeur — soit six lignes pour trois
-     chiffres. Le libellé passe à gauche, la valeur à droite : trois lignes.
-     ⚠️ C'est le motif de `.maj-sous-total`, la ligne de total de l'app — pas une
-     invention pour cet écran. ⚠️ Trois colonnes étaient exclues : « Reliquat non
-     investi » ne tient pas dans 110 px. */
-  .cp-synthese { grid-template-columns: 1fr; gap: 7px; }
-  .cp-synthese > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .cp-corps { gap: 12px; }
+  .cp-corps { --cp-ecart: 12px; }
 }
 
 /* ============================================================
