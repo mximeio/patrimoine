@@ -308,9 +308,7 @@ function EtfsList({ data, onUpdate, onPersist, showToast }) {
             <div key={e.id} className="support-edit-row">
               {/* La pastille d'initiales, la même que sur la page de l'enveloppe (`SupportRow`) : un même objet a le même aspect
                   partout (piste A3, 26/11/2026). Ce n'est pas la pastille de COULEUR retirée le 15/11/2026. */}
-              <span className="support-icon" aria-hidden="true" style={{ background: fondPastille(MODULE_COLORS.investments), color: couleurIcone(MODULE_COLORS.investments) }}>
-                {initiales(e.ticker || supportName(e))}
-              </span>
+              <PastilleSupport etf={e} />
               <span className="support-edit-name">
                 <span className="support-edit-l1"><NomSupportBulle etf={e} /></span>
                 <small className="support-edit-part num">{jamaisDetenu ? 'Pas encore détenu' : `Actuel : ${fmt(pos ? pos.weight : 0)} %`}</small>

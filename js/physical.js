@@ -13,6 +13,16 @@
 
 // Quantité lisible : entière quand elle l'est, jusqu'à trois décimales sinon (grammes d'un lingot).
 const fmtQte = (q) => String(Math.round((Number(q) || 0) * 1000) / 1000);
+// La ligne grise sous le nom d'un actif, la même sur la page et dans « Mettre à jour les prix » : « 4 × 615.00 € · 23/12/26 ».
+const detailActif = (a, qte) => `${fmtQte(qte)} × ${fmt(Number(a.unitCurrentPrice) || 0)} €${a.priceUpdatedAt ? ` · ${fmtDate(a.priceUpdatedAt)}` : ''}`;
+// Sa pastille d'initiales, page et fenêtre des prix (30/12/2026).
+function PastilleActif({ nom }) {
+  return (
+    <span className="support-icon" aria-hidden="true" style={{ background: fondPastille(MODULE_COLORS.physical), color: couleurIcone(MODULE_COLORS.physical) }}>
+      {initiales(nom)}
+    </span>
+  );
+}
 const piecesTxt = (q) => `${fmtQte(q)} pièce${(Number(q) || 0) > 1 ? 's' : ''}`;
 
 // Rendu d'une opération dans le journal — même grammaire que `getOpDisplay` des investissements (achat indigo, vente
@@ -289,13 +299,11 @@ function PhysicalAssetRow({ asset, derive }) {
   const isUp = gain >= 0;
   return (
     <div className="support-row" data-locate={`phys-${asset.id}`}>
-      <span className="support-icon" style={{ background: fondPastille(MODULE_COLORS.physical), color: couleurIcone(MODULE_COLORS.physical) }}>
-        {initiales(asset.name)}
-      </span>
+      <PastilleActif nom={asset.name} />
       <div className="support-main">
         <div className="support-name">{asset.name}</div>
         <div className="support-sub">
-          {fmtQte(derive.qty)} × {fmt(prix)} €{asset.priceUpdatedAt ? ` · ${fmtDate(asset.priceUpdatedAt)}` : ''}
+          {detailActif(asset, derive.qty)}
         </div>
       </div>
       <div style={{ textAlign: 'right' }}>
@@ -460,11 +468,12 @@ function PhysicalPricesForm({ items, onSubmit, onDirtyChange, showToast }) {
         {items.map(({ a, d }) => {
           const c = changements.find((x) => x.id === a.id);
           return (
-            <div key={a.id} className="maj-sup">
+            <div key={a.id} className="maj-sup maj-sup--actif">
               <span className="maj-sup-lbl">
+                <PastilleActif nom={a.name} />
                 <span className="maj-sup-t">
                   <b>{a.name}</b>
-                  <span className="maj-sup-court">{piecesTxt(d.qty)}{a.priceUpdatedAt ? ` · ${fmt(Number(a.unitCurrentPrice) || 0)} € le ${fmtDate(a.priceUpdatedAt)}` : ''}</span>
+                  <span className="maj-sup-court">{detailActif(a, d.qty)}</span>
                 </span>
                 {c && <DeltaMontant valeur={r2(d.qty * (c.prix - c.avant))} />}
               </span>

@@ -736,6 +736,16 @@ function valeurSaisie(brut) {
   return Number.isFinite(n) ? n : null;
 }
 
+// L'écart entre une valeur saisie et celle en base : `null` tant que rien ne change (champ intact, vide ou ressaisi à l'identique).
+// Une seule écriture pour les trois fenêtres de saisie des supports (30/12/2026) : elle existait deux fois.
+function ecartSaisi(brut, stocke) {
+  const v = valeurSaisie(brut);
+  if (v === null) return null;
+  const avant = Number(stocke);
+  if (Number.isFinite(avant) && r2(avant) === r2(v)) return null;
+  return r2(v - (Number.isFinite(avant) ? avant : 0));
+}
+
 // Cette opération a-t-elle ajusté la valorisation d'un support à sa CRÉATION ?
 // 🔴 Trois types le font (`AddOperationForm.submit`, investments.js) : `purchase`
 // (+ montant) et `gift` (+ marketValue) la montent, `sale` la baisse — et AUCUN

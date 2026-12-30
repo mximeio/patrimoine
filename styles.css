@@ -1514,7 +1514,7 @@ input[type="month"] {
 .portfolio-list-row.portfolio-list-row { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
 .portfolio-list-row.portfolio-list-row:has(> .portfolio-list-av) { grid-template-columns: 42px minmax(0, 1fr) auto 32px; height: var(--ligne-grand); } /* palier GRAND (42 / 64) : 11 px autour, comme les supports détenus — la règle de 64 plus haut perdait contre celle de 60 plus bas (62 mesurés), 26/11/2026 */
 .supports-groupe .support-edit-row.support-edit-row { grid-template-columns: 34px minmax(0, 1fr) auto 32px; padding-left: 0; padding-right: 0; height: var(--ligne-moyen); column-gap: 12px; cursor: default; } /* palier MOYEN (fenêtre), 26/11/2026 — 42 / 62 avant */
-.supports-groupe .support-icon { width: 34px; height: 34px; border-radius: var(--r-touche); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.supports-groupe .support-icon, .maj-sup .support-icon, .cp-lbl .support-icon { width: 34px; height: 34px; border-radius: var(--r-touche); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
 .supports-groupe .support-total { padding: 12px 37px 12px 0; } /* le total tombe sur la colonne des cibles : bouton de 32 + écart de 5 */
 /* ÉCART AVANT LE ROND : 5 px PARTOUT (26/11/2026, demande de l'utilisateur : « j'aime bien comme le crayon », qui laisse plus de place
    au reste). C'était l'écart du crayon des opérations (`column-gap: 5px`) ; les autres lignes avaient 12 px (8 au téléphone), 10 pour
@@ -4203,11 +4203,13 @@ button.stat-card {
 /* Les deux déclencheurs « en touchant » du portrait téléphone (nom d'un support,
    montant d'une charge) : un pointillé dit qu'on peut toucher. */
 .support-nom-tip, .charge-montant-tip { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
-/* Sur DEUX lignes (« Mettre à jour les valeurs », 30/12/2026) : les deux se touchent, seule la seconde — celle que la bulle
-   complète — porte le pointillé. Marge négative : même cible au doigt, même hauteur de ligne. */
-.maj-sup-t > .support-nom-tip--deux { display: grid; gap: 1px; justify-self: start; min-width: 0; max-width: 100%; margin: -9px 0; text-decoration: none; }
-.support-nom-tip--deux > :last-child { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
-@supports (overflow: clip) { .maj-sup-lbl .support-nom-tip--deux > .maj-sup-court { overflow-x: clip; overflow-y: visible; } } /* sinon le pointillé, sous la ligne, est rogné */
+/* Fenêtres de saisie, portrait téléphone (`NomsEnSaisie`, 30/12/2026) : le code, puis son nom court dessous. Le nom se coupe
+   par « … » quand l'écart prend sa place : le code ne bouge pas. Pointillé sous la dernière ligne. Marge négative : même cible au doigt, même hauteur de ligne. */
+.support-nom-tip--saisie { display: grid; gap: 1px; justify-content: start; min-width: 0; max-width: 100%; margin: -9px 0; text-decoration: none; }
+.support-nom-tip--saisie > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@supports (overflow: clip) { .support-nom-tip--saisie > * { overflow-x: clip; overflow-y: visible; } } /* sinon le pointillé est rogné */
+.support-nom-tip--saisie > .support-nom-court, .support-nom-tip--saisie > b:last-child { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
+.support-nom-court { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 /* ⚠️ Dans la colonne flex du montant, `.infotip-txt` devient un bloc : son
    padding vertical (la cible au doigt) ferait GRANDIR la ligne de 18 pt. La
    marge négative le compense — même cible, même hauteur de ligne. */
@@ -4871,7 +4873,13 @@ button.stat-card {
 .cp-tableau-total .maj-delta { margin-left: 0; margin-right: 6px; }
 /* Sur une ligne de support, le delta est repoussé à DROITE du libellé — même
    motif que l'en-tête replié : identité à gauche, montant à droite. */
-.maj-sup-lbl .maj-delta { margin-left: auto; flex: none; white-space: nowrap; }
+.maj-sup-lbl .maj-delta, .cp-lbl .maj-delta { margin-left: auto; flex: none; white-space: nowrap; }
+/* Étape 1 de « Calculer un versement » : deux champs par ligne. Mesuré : « +24 354.04 € » tient à côté du code à 430 px, pas à 412.
+   Même seuil pour « Mettre à jour les prix » : à 393 px, l'écart mettait le nom d'un actif sur deux lignes pendant la saisie.
+   Dans les deux, l'écart total reste en bas. */
+@media (max-width: 429px) { .cp-lbl .maj-delta, .maj-sup--actif .maj-delta { display: none; } }
+/* Très petit téléphone, toutes les enveloppes : le code avant tout, l'écart reste en tête de l'enveloppe. */
+@media (max-width: 360px) { .maj-env .maj-sup .maj-delta { display: none; } }
 .maj-vide { color: var(--text-muted); font-size: 13px; padding: 4px 0 2px; } /* ligne simple dans une carte, comme les charges vides — plus d'italique (15/11/2026) */
 /* Zone d'actions en FIN DE CORPS (total, bouton, note) — la convention des
    27 autres modales de l'app. Pas de liseré : `.form-actions` n'en a pas non
@@ -5179,9 +5187,13 @@ button.cp-seg-item { cursor: pointer; }
 /* Le nom sur UNE ligne, comme les lignes de support : « WPEA — MSCI World », le libellé plus petit et gris ; ce qui dépasse
    se coupe par « … » (30/12/2026, demande de l'utilisateur). Les champs ne rétrécissent jamais pour lui laisser de la place :
    à 96 px au téléphone, « 24299.22 » était rogné. */
-.cp-lbl { display: block; min-width: 0; font-size: 14px; line-height: 1.35;
+.cp-lbl { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 14px; line-height: 1.35; }
+.maj-sup-lbl .support-icon { margin-right: 3px; } /* 10 px avec l'écart de 7 de la ligne, comme .cp-lbl */
+/* Très petit téléphone : la pastille prendrait la place de l'écart et du code (mesuré à 320 px, 30/12/2026). */
+@media (max-width: 360px) { .maj-sup .support-icon, .cp-lbl .support-icon { display: none; } }
+.cp-lbl-t { display: block; flex: 1 1 0; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@supports (overflow: clip) { .cp-lbl { overflow-x: clip; overflow-y: visible; } } /* la zone à toucher du nom reste entière en hauteur */
+@supports (overflow: clip) { .cp-lbl-t { overflow-x: clip; overflow-y: visible; } } /* la zone à toucher du nom reste entière en hauteur */
 .cp-lbl b { font-weight: 600; }
 .cp-lbl-sec { font-size: 12px; color: var(--text-muted); }
 .cp-sanscible { text-align: right; color: var(--text-muted); }

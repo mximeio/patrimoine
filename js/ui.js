@@ -860,6 +860,16 @@ function NomSupport({ etf, Balise = 'span', className = '', style }) {
   );
 }
 
+// La pastille d'initiales d'un support, au vert de la rubrique : une seule écriture pour la page, les « Réglages » et les trois
+// fenêtres de saisie (30/12/2026). Décorative : le code est écrit à côté.
+function PastilleSupport({ etf }) {
+  return (
+    <span className="support-icon" aria-hidden="true" style={{ background: fondPastille(MODULE_COLORS.investments), color: couleurIcone(MODULE_COLORS.investments) }}>
+      {initiales(etf.ticker || supportName(etf))}
+    </span>
+  );
+}
+
 // Le nom d'un support sur UNE ligne (« WPEA — MSCI World »), avec sa BULLE en portrait téléphone : partagé par la ligne de
 // « Supports détenus » (`SupportRow`) et par les « Réglages » d'une enveloppe (30/12/2026, demande de l'utilisateur).
 // v593 : nom complet (nom exact) si la place le permet, nom court sinon —
@@ -877,12 +887,27 @@ function NomSupport({ etf, Balise = 'span', className = '', style }) {
 // réagissait à aucun toucher : le geste est libre. Maquette Mockup-Portrait-Complet.
 // `children` : l'écriture du nom quand elle n'est pas celle de la liste (deux lignes dans « Mettre à jour les valeurs », nom en
 // gras à l'étape 1 de « Calculer un versement ») ; la bulle, elle, est la même partout.
-function NomSupportBulle({ etf, className = '', children = null }) {
+// Fenêtres de saisie, en portrait téléphone (30/12/2026, règle de l'utilisateur) : le code, son nom court DESSOUS. Quand l'écart de la
+// ligne lui prend sa place, le nom se COUPE par « … » (CSS). ⚠️ Ne pas le masquer (essayé en v1391) : le code descendait de 9 px et le
+// pointillé sautait du nom au code, pendant la frappe.
+function NomsEnSaisie({ etf }) {
+  const noms = nomsDuSupport(etf);
+  const court = noms.secondaireCourt || noms.secondaireLong;
+  return (
+    <>
+      <NomSupport etf={etf} Balise="b" />
+      {court && <span className="support-nom-court">{court}</span>}
+    </>
+  );
+}
+// `enSaisie` : l'écriture des fenêtres de saisie (`NomsEnSaisie`). ⚠️ La bulle existe alors dès qu'il y a un libellé, même s'il n'a
+// pas de forme courte : sans elle, il ne se lirait plus en entier une fois coupé.
+function NomSupportBulle({ etf, className = '', children = null, enSaisie = false }) {
   const compact = useEcranCompact();
   const noms = nomsDuSupport(etf);
-  const nomComplet = noms.secondaireCourt ? noms.secondaireLong : (noms.principalCourt ? noms.principal : '');
+  const nomComplet = (noms.secondaireCourt || enSaisie) && noms.secondaireLong ? noms.secondaireLong : (noms.principalCourt ? noms.principal : '');
   const reperes = [etf.ticker, etf.isin].map((x) => (x || '').trim()).filter(Boolean).join(' · ');
-  const nomEtLibelle = children || (
+  const nomEtLibelle = compact && enSaisie ? <NomsEnSaisie etf={etf} /> : children || (
     <>
       <NomSupport etf={etf} />
       <LibelleSupport etf={etf} className="" prefixe=" — "
