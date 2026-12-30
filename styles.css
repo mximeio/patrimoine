@@ -1859,9 +1859,9 @@ input[type="month"] {
 /* Les deux pastilles fines sous la carte du compte courant : « Reste mois préc. » et « Tickets resto ». */
 .pastilles-cc { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin: -4px 0 16px; }
 /* Une seule pastille (actifs physiques, DEV v1316 : pas de cash, donc pas de « Versé ») : toute la largeur au téléphone,
-   la largeur d'une pastille à l'ordinateur. Spécificité au-dessus de `.vue-rub > .colle .pastilles-cc`. */
+   au-delà, une moitié de carte, comme les paires des autres rubriques (260 px fixes avant le 30/12/2026). Spécificité au-dessus de `.vue-rub > .colle .pastilles-cc`. */
 .vue-rub > .colle .pastilles-cc.pastilles-cc--seule { grid-template-columns: 1fr; }
-@media (min-width: 641px) { .vue-rub > .colle .pastilles-cc.pastilles-cc--seule { grid-template-columns: 260px; } }
+@media (min-width: 641px) { .vue-rub > .colle .pastilles-cc.pastilles-cc--seule { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* L'achat reconstruit à la migration n'a pas de date : « date à saisir », en ambre (DEV v1316). */
 .op-date.op-date--manque { color: var(--warning-fonce); font-weight: 600; }
 .ind-fen { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
