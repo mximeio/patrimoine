@@ -1221,7 +1221,7 @@ function computeContributionPlan({ amount, cash, supports, overrides } = {}) {
 // indistinguable de « je n'ai rien changé ». Face à un geste ambigu, le lire comme
 // « pas de décision » est le bon choix.
 //
-// ⚠️ **PURE ET EXPORTÉE EXPRÈS** : laissée dans `poserQty` (`investments.js`), cette
+// ⚠️ **PURE ET EXPORTÉE EXPRÈS** : laissée dans `poserParts` (`investments.js`), cette
 // décision serait hors couverture du harnais (§10) — et c'est un chemin qui RETIRE un
 // ajustement, donc le dernier endroit où l'on veut du code non testé.
 // ⚠️ Elle rejoue le plan DEUX fois. Sans conséquence : le calcul est pur et borné
@@ -1233,8 +1233,8 @@ function computeContributionPlan({ amount, cash, supports, overrides } = {}) {
 // qu'on vient de corriger.
 // ⇒ On rejoue le plan avec l'épingle et on vérifie que la ligne rend **exactement**
 // ce qu'on a demandé. Sinon l'IHM refuse l'appui par un toast neutre
-// (`partDePlusImpossible`), au lieu d'afficher un nombre que personne n'a demandé.
-// ⚠️ PURE ET EXPORTÉE, même motif que sa voisine : laissée dans `poserQty`, elle
+// (`partsImpossibles`), au lieu d'afficher un nombre que personne n'a demandé.
+// ⚠️ PURE ET EXPORTÉE, même motif que sa voisine : laissée dans `poserParts`, elle
 // serait hors couverture du harnais (§10).
 function quantiteHonorable({ amount, cash, supports, overrides } = {}, id, q) {
   const voulu = Math.max(0, Math.floor(Number(q) || 0));
@@ -1249,10 +1249,18 @@ function quantiteHonorable({ amount, cash, supports, overrides } = {}, id, q) {
   return s ? s.qty === voulu : false;
 }
 
+// Le champ « Parts » de « Calculer un versement », étape 2 (30/12/2026 ; des boutons − / + avant). Ce que vaut la frappe :
+// un entier (9,5 compte pour 9, vide pour 0), s'il est tenable par un plan, et s'il faut épingler la ligne.
+function saisieParts(params, id, saisi) {
+  const parts = Math.max(0, Math.floor(Number(saisi) || 0));
+  const possible = quantiteHonorable(params, id, parts);
+  return { parts, possible, epingler: possible && epingleNecessaire(params, id, parts) };
+}
+
 function epingleNecessaire({ amount, cash, supports, overrides } = {}, id, q) {
   const base = overrides || {};
   // La ligne SANS son épingle : les autres sont conservées, et le montant forcé de
-  // cette ligne part aussi — c'est ce que fait `poserQty`, qui l'efface toujours.
+  // cette ligne part aussi — c'est ce que fait `poserParts`, qui l'efface toujours.
   const sans = { ...base };
   delete sans[id];
   const avec = { ...sans, [id]: { qty: Math.max(0, Math.floor(Number(q) || 0)) } };

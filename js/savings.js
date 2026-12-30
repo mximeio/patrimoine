@@ -203,15 +203,13 @@ function SavingsConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, onCre
 // triée par date desc → la 1ère est la plus récente).
 function SavingsListRow({ saving, colorIndex, onClick }) {
   const balance = computeSavingsBalance(saving);
-  // Avatar à la teinte de la RUBRIQUE, comme la maquette C' (15/11/2026, décision de l'utilisateur) — une couleur par livret avant.
-  const color = MODULE_COLORS.savings;
   // Recherche de la date la plus récente parmi les opérations du livret.
   const lastOp = (saving.operations || [])
     .filter(o => !!o.date)
     .reduce((latest, o) => (!latest || o.date > latest.date) ? o : latest, null);
   return (
     <button className="portfolio-list-row" data-locate={`saving-${saving.id}`} onClick={onClick} aria-label={`Ouvrir ${saving.name}`}>
-      <div className="portfolio-list-icon portfolio-list-av" style={{ background: fondPastille(color), color: couleurIcone(color) }}>
+      <div className="portfolio-list-icon portfolio-list-av" style={stylePastille('savings')}>
         {initiales(saving.name)}
       </div>
       <div className="portfolio-list-main">

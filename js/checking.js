@@ -96,7 +96,6 @@ function CheckingConsolidatedView({ ctx, onOpenAccount }) {
         </div>
         <div>
           {accountsWithBalance.map((acc, i) => {
-            const color = MODULE_COLORS.checking; // teinte de la rubrique, comme la maquette C' (15/11/2026)
             const monthsCount = Object.keys(acc.months || {}).length;
             const hasMonth = !!acc._refKey;
             return (
@@ -106,7 +105,7 @@ function CheckingConsolidatedView({ ctx, onOpenAccount }) {
                 onClick={() => onOpenAccount(acc.id)}
                 aria-label={`Ouvrir ${acc.name || 'compte sans nom'}`}
               >
-                <div className="portfolio-list-icon portfolio-list-av" style={{ background: fondPastille(color), color: couleurIcone(color) }}>
+                <div className="portfolio-list-icon portfolio-list-av" style={stylePastille('checking')}>
                   {initiales(acc.name)}
                 </div>
                 <div className="portfolio-list-main">

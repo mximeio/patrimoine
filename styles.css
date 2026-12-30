@@ -1510,7 +1510,7 @@ input[type="month"] {
 .portfolio-list-row.portfolio-list-row { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
 .portfolio-list-row.portfolio-list-row:has(> .portfolio-list-av) { grid-template-columns: 42px minmax(0, 1fr) auto 32px; height: var(--ligne-grand); } /* palier GRAND (42 / 64) : 11 px autour, comme les supports détenus — la règle de 64 plus haut perdait contre celle de 60 plus bas (62 mesurés), 26/11/2026 */
 .supports-groupe .support-edit-row.support-edit-row { grid-template-columns: 34px minmax(0, 1fr) auto 32px; padding-left: 0; padding-right: 0; height: var(--ligne-moyen); column-gap: 12px; cursor: default; } /* palier MOYEN (fenêtre), 26/11/2026 — 42 / 62 avant */
-.supports-groupe .support-icon, .maj-sup .support-icon, .cp-lbl .support-icon { width: 34px; height: 34px; border-radius: var(--r-touche); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.supports-groupe .support-icon, .maj-sup .support-icon, .cp-lbl .support-icon, .cp-tete .support-icon { width: 34px; height: 34px; border-radius: var(--r-touche); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
 .supports-groupe .support-total { padding: 12px 37px 12px 0; } /* le total tombe sur la colonne des cibles : bouton de 32 + écart de 5 */
 /* ÉCART AVANT LE ROND : 5 px PARTOUT (26/11/2026, demande de l'utilisateur : « j'aime bien comme le crayon », qui laisse plus de place
    au reste). C'était l'écart du crayon des opérations (`column-gap: 5px`) ; les autres lignes avaient 12 px (8 au téléphone), 10 pour
@@ -1697,7 +1697,9 @@ input[type="month"] {
    de l'utilisateur, CLAUDE.md §7 point 7 bis) : une enveloppe est un titre de groupe de 15 px, ses supports entre des traits. */
 .modal .maj-env { background: none; border: 0; border-radius: 0; padding: 0; margin-bottom: 0; overflow: visible; }
 .modal .maj-env-nom, .modal .maj-env-montant { font-weight: 500; font-size: 14px; } /* comme dans « Mes enveloppes » (30/12/2026) : repliée, c'est une ligne de liste, pas un titre */
-.modal .maj-env-head { min-height: 48px; }
+.modal .maj-env-head { min-height: var(--ligne-moyen); }
+.modal .maj-env-id { gap: 10px; }
+.maj-env-id .support-icon { width: 34px; height: 34px; border-radius: var(--r-touche); }
 .modal .maj-env-lignes, .modal .maj-env:not(:has(.maj-env-lignes)) { border-bottom: 1px solid var(--border); }
 .modal .maj-env:has(.maj-env-lignes) + .maj-env { margin-top: 16px; }
 .modal .maj-env--modifiee::before { left: calc(-1 * var(--bord-fen)); }
@@ -5102,12 +5104,6 @@ button.stat-card {
    relifting plus bas, avec des valeurs différentes. La seconde l'emportait, donc
    celle-ci ne servait à rien tout en donnant à lire le contraire. Une seule
    définition subsiste, en bas — cf. « signal d'une carte modifiée ». */
-.cp-tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-.cp-pastille { width: 8px; height: 8px; border-radius: 2px; flex: none; }
-.cp-nom { font-size: 14px; }
-.cp-cible, .cp-rang { font-size: 12px; color: var(--text-muted); }
-.cp-rang { margin-left: auto; }
-.cp-achat { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: end; margin-top: 10px; }
 /* ⚠️ `.cp-detail` SUPPRIMÉE le 13/08/2026 — le pied de carte portait trois
    étiquettes, toutes retirées : les deux mentions de quantité (remplacées par les
    deux couleurs de liseré) et « montant forcé, calculé N € », dernier vestige du prix
@@ -5127,9 +5123,6 @@ button.stat-card {
 .cp-etat--vert { background: var(--success-light); color: var(--success-fonce); }
 .cp-etat--ambre { background: var(--warning-light); color: var(--warning-fonce); }
 
-@media (max-width: 640px) and (orientation: portrait) {
-  .cp-achat { grid-template-columns: 1fr; align-items: stretch; }
-}
 
 /* --- refonte en DEUX ÉTAPES (13/08/2026, maquette versement-design-3a) ---
    ⚠️ Les dimensions viennent de la maquette et ne sont pas approximatives :
@@ -5188,7 +5181,7 @@ button.cp-seg-item { cursor: pointer; }
 .cp-lbl { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 14px; line-height: 1.35; }
 .maj-sup-lbl .support-icon { margin-right: 3px; } /* 10 px avec l'écart de 7 de la ligne, comme .cp-lbl */
 /* Très petit téléphone : la pastille prendrait la place de l'écart et du code (mesuré à 320 px, 30/12/2026). */
-@media (max-width: 360px) { .maj-sup .support-icon, .cp-lbl .support-icon { display: none; } }
+@media (max-width: 360px) { .maj-sup .support-icon, .cp-lbl .support-icon, .cp-tete .support-icon, .maj-env-id .support-icon { display: none; } }
 .cp-lbl-t { display: block; flex: 1 1 0; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @supports (overflow: clip) { .cp-lbl-t { overflow-x: clip; overflow-y: visible; } } /* la zone à toucher du nom reste entière en hauteur */
@@ -5204,11 +5197,11 @@ button.cp-seg-item { cursor: pointer; }
    Quatre règles mortes partent avec lui (`.cp-rappel`, `.cp-rappel-ok`, `.cp-modifier`).
    Le retour se fait par l'onglet « 1 · Valeurs » — cf. le commentaire du JSX. */
 
-/* Ce qu'on ajoute (un champ), puis ce dont on dispose : une ligne, le montant à droite et le détail dessous, entre deux traits
+/* Ce qu'on ajoute (un champ), puis ce dont on dispose : une ligne, le montant à droite et le détail dessous, sous un trait
    (30/12/2026 : plus de cadre dans la fenêtre, CLAUDE.md §7 point 7 bis). */
 .cp-duo { display: grid; gap: 12px; }
 .cp-assiette { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 12px;
-  border: solid var(--border); border-width: 1px 0; padding: 11px 0; }
+  border-top: 1px solid var(--border); padding-top: 11px; } /* le trait du bas est celui du premier support */
 .cp-assiette .cp-carte-lbl { margin: 0; font-size: 14px; color: var(--text); }
 .cp-assiette .cp-carte-detail { grid-column: 1 / -1; margin-top: 2px; }
 .cp-carte-lbl { display: block; font-size: 13px; font-weight: 500; color: var(--text-light); margin-bottom: 6px; } /* comme un libellé de champ, plus de capitales (15/11/2026) */
@@ -5217,25 +5210,10 @@ button.cp-seg-item { cursor: pointer; }
 .cp-carte-detail b { color: var(--text); }
 .cp-versement { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
 
-/* La barre de répartition */
-.cp-barre-bloc { margin-top: 2px; }
-.cp-barre-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  margin-bottom: 7px; }
-.cp-barre-tete span:first-child { font-size: 13px; font-weight: 500; color: var(--text-light); } /* en clair (15/11/2026) */
-/* ⚠️ Le second `span` a disparu du JSX le 13/08/2026 (la légende « le trait blanc
-   marque la cible »). La règle est retirée avec lui — `span:first-child` porte seul
-   le titre, et le `justify-content: space-between` du parent n'a plus qu'un enfant
-   à placer, donc il l'aligne à gauche comme voulu. */
-.cp-barre { display: flex; height: 22px; border-radius: var(--radius-sm); overflow: hidden;
-  background: var(--surface-hover); position: relative; }
-.cp-barre-part { height: 100%; }
-/* 🔴 Le repère de CIBLE, posé sur la position cumulée — pas au bord du segment. */
-.cp-barre-cible { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff;
-  opacity: .9; transform: translateX(-1px); }
-
 /* Les supports : des lignes entre des traits, plus des cartes (30/12/2026, CLAUDE.md §7 point 7 bis). La marge du bas annule l'intervalle
    de `.cp-corps`, pour que les lignes se touchent. */
-.cp-etape { border-top: 1px solid var(--border); padding: 14px 0; margin-bottom: calc(-1 * var(--cp-ecart)); position: relative; }
+.cp-etape { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
+  border-top: 1px solid var(--border); padding: 14px 0; margin-bottom: calc(-1 * var(--cp-ecart)); position: relative; }
 /* 🔴 SIGNAL D'UNE CARTE MODIFIÉE — ALIGNÉ SUR `.maj-env--modifiee` (mise à jour
    groupée), à la demande de l'utilisateur le 13/08/2026. **Un liseré indigo pleine
    hauteur, et RIEN D'AUTRE.**
@@ -5280,45 +5258,29 @@ button.cp-seg-item { cursor: pointer; }
    ligne cumule les deux : on marque l'intervention, pas la conséquence. */
 .cp-etape--cascade::before { content: ""; position: absolute; left: calc(-1 * var(--bord-fen)); top: 0; bottom: 0;
   width: 3px; background: var(--accent-pale); }
-.cp-tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cp-tete { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
 .cp-pastille { width: 8px; height: 8px; border-radius: 2px; flex: none; }
-.cp-nom { font-size: 14px; }
-/* Le badge de cible : gris sur carte blanche, et c'est tout.
-   ⚠️ La règle `.cp-etape--ajustee .cp-cible { background: var(--surface) }` a été
-   RETIRÉE le 13/08/2026 avec le fond teinté : elle n'existait que pour contraster
-   avec lui. La garder rendrait le badge blanc sur blanc — invisible. */
-/* ⚠️ `inline-flex` + `gap` depuis que la pastille porte la MIRE au lieu du mot
-   « cible » : c'est ce qui aligne l'icône sur la ligne de base du chiffre.
-   ⚠️ Le piège du §10 sur `.infotip` — « l'inline-flex avale l'espace qui précède » —
-   ne s'applique PAS ici, et c'est vérifié : le parent `.cp-tete` est un flex avec
-   `gap: 8px`, donc l'espacement ne dépend d'aucun blanc typographique. */
-.cp-cible { display: inline-flex; align-items: center; gap: 4px;
-  font-size: 11px; font-weight: 600; color: var(--text-muted);
-  background: var(--surface-hover); border-radius: var(--radius-full); padding: 2px 8px; }
+.cp-ident { flex: 1 1 0; min-width: 0; }
+.cp-nom { font-size: 14px; font-weight: 500; line-height: 20px; overflow-wrap: anywhere; }
+.cp-sous { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; font-size: 12px; line-height: 16px; color: var(--text-muted); white-space: nowrap; }
+/* La cible en texte gris, sans pastille (30/12/2026), comme dans la liste des supports. */
+.cp-cible { display: inline-flex; align-items: center; gap: 4px; }
 .cp-prix-rappel { font-size: 12px; color: var(--text-muted); }
 /* « · déduit » — le prix vient du montant payé, pas de la saisie de l'étape 1.
    En indigo comme le liseré des lignes ajustées : les deux marquent une
    INTERVENTION de l'utilisateur, pas une conséquence du calcul. */
 .cp-prix-deduit { color: var(--accent); font-weight: 500; }
-.cp-rang { margin-left: auto; font-size: 12px; color: var(--text-muted); }
 
-.cp-achat { display: flex; align-items: flex-end; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+.cp-achat { grid-column: 1 / -1; display: flex; gap: 10px; margin-top: 10px; }
 .cp-achat .label { font-size: 12px; font-weight: 500; margin-bottom: 5px; }
-.cp-stepper { display: flex; align-items: center; border: 1px solid var(--border);
-  background: var(--surface); border-radius: var(--r-touche); width: 132px; height: 38px;
-  overflow: hidden; }
-.cp-stepper button { width: 42px; height: 100%; border: 0; background: var(--surface-alt);
-  font-size: 16px; line-height: 1; color: var(--text); cursor: pointer; }
-.cp-stepper button:first-child { border-right: 1px solid var(--border); }
-.cp-stepper button:last-child { border-left: 1px solid var(--border); }
-.cp-stepper span { flex: 1; text-align: center; font-size: 13px; font-weight: 600; }
-.cp-cout { min-width: 0; }
-.cp-cout .input { width: 148px; }
-.cp-bilan { margin-left: auto; text-align: right; }
-.cp-bilan-pct { font-size: 14px; font-weight: 600; display: flex; align-items: center;
+.cp-achat .input { width: 100%; }
+.cp-parts { flex: none; width: 88px; }
+.cp-cout { flex: 1; min-width: 0; }
+.cp-bilan { text-align: right; }
+.cp-bilan-pct { font-size: 14px; line-height: 20px; height: 20px; font-weight: 600; display: flex; align-items: center;
   justify-content: flex-end; gap: 7px; }
 .cp-ecart { font-weight: 500; font-size: 12px; color: var(--success-fonce); background: var(--success-light);
-  border-radius: var(--radius-full); padding: 2px 7px; }
+  border-radius: var(--radius-full); padding: 0 7px; line-height: 18px; }
 /* 🔴 « LOIN DE LA CIBLE » — au-delà du seuil, dans les DEUX sens (13/08/2026).
    Remplace `.cp-ecart--sous`, qui colorait le SENS de l'écart : vert au-dessus, ambre
    en dessous. Or +1,95 pt n'est pas meilleur que −1 pt — c'était le plus gros écart du
@@ -5332,7 +5294,7 @@ button.cp-seg-item { cursor: pointer; }
    a tranché — « vert = c'est bien, ça passe » — et l'unité `pt` distingue le contexte.
    Une variante vert/ambre a été montrée et écartée. */
 .cp-ecart--loin { color: var(--danger-fonce); background: var(--danger-light); }
-.cp-bilan-reste { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+.cp-bilan-reste { font-size: 12px; line-height: 16px; color: var(--text-muted); }
 
 .cp-exclu-ligne { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   background: var(--surface-alt); border-radius: var(--r-touche); padding: 10px 11px;
@@ -5348,6 +5310,8 @@ button.cp-seg-item { cursor: pointer; }
    donne son rythme à la maquette. Sans ça, chaque bloc doit gérer sa marge et
    elles finissent par diverger. */
 .cp-corps { --cp-ecart: 16px; display: flex; flex-direction: column; gap: var(--cp-ecart); }
+/* Le résultat, sous un trait qui ferme la liste des supports (30/12/2026 : les cases étaient collées à la dernière ligne). */
+.cp-corps .ind-fen { border-top: 1px solid var(--border); padding-top: 16px; }
 
 @media (max-width: 640px) and (orientation: portrait) {
   /* Le rail prend toute la largeur, deux moitiés égales (maquette iPhone). */
@@ -5359,24 +5323,22 @@ button.cp-seg-item { cursor: pointer; }
   /* 🔴 16 px MINIMUM sur les champs : en dessous, iOS Safari zoome au focus
      (§10). Et 44 px de haut sur les boutons −/+, la réserve d'Apple. */
   .cp-tableau-ligne .input { font-size: 16px; padding: 9px 8px; }
-  .cp-achat { gap: 10px; }
-  /* 🔴 46 px de CADRE pour 44 px de BOUTON : la bordure de 1 px en haut et en
-     bas est prise sur la hauteur intérieure. Mesuré — à 44 px de cadre, la
-     cible tactile ne fait que 42 px, sous la réserve d'Apple que le brief cite. */
-  .cp-stepper { height: 46px; width: 140px; }
-  .cp-stepper button { width: 46px; font-size: 18px; }
-  .cp-cout { flex: 1; }
-  .cp-cout .input { width: 100%; font-size: 16px; }
+  .cp-achat .input { font-size: 16px; }
   .cp-versement { font-size: 16px; }
-  /* 🔴 LE BILAN RESTE ALIGNÉ À DROITE EN PORTRAIT (13/08/2026, demande de
-     l'utilisateur sur capture iPhone). Il passait à gauche parce qu'il occupe
-     alors sa propre ligne sous les contrôles — mais aligné à droite, le
-     pourcentage, l'écart et le « reste » se calent sur le bord droit du champ
-     « Montant payé » juste au-dessus, et la lecture est la même qu'en desktop.
-     ⚠️ `margin-left: 0` et `width: 100%` RESTENT : c'est ce qui lui donne sa
-     ligne entière. Seul l'alignement du texte revient au défaut. */
-  .cp-bilan { margin-left: 0; width: 100%; }
   .cp-corps { --cp-ecart: 12px; }
+}
+/* iPhone de 390-393 px et moins : « la part » s'efface, sinon la cible et le prix passent sur deux lignes (mesuré à 390). */
+@media (max-width: 400px) { .cp-la-part { display: none; } .cp-etape { column-gap: 8px; } }
+/* Un support = UNE ligne dès que la fenêtre est large (30/12/2026) : nom, champs, résultat. Les intitulés des champs ne
+   s'écrivent que sur la première, qui se cale en bas. */
+@media (min-width: 641px) {
+  .cp-etape { grid-template-columns: minmax(0, 1fr) auto 128px; padding: 11px 0; }
+  .cp-achat { grid-column: 2; grid-row: 1; margin: 0; }
+  .cp-parts { width: 72px; }
+  .cp-cout { flex: none; width: 112px; }
+  .cp-bilan { grid-column: 3; grid-row: 1; }
+  .cp-etape ~ .cp-etape .cp-achat .label { display: none; }
+  .cp-etape:not(.cp-etape ~ .cp-etape) .cp-tete, .cp-etape:not(.cp-etape ~ .cp-etape) .cp-bilan { margin-top: 20px; }
 }
 
 /* ============================================================
