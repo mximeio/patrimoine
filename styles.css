@@ -780,7 +780,6 @@ input[type="month"] {
 .ch-pers .ch-comptes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 3.3fr); }
 .ch-courant { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
 .ch-courant > div { min-width: 0; }
-.ch-courant .ch-part b { font-weight: 500; }
 .ch-court { display: none; }
 @media (max-width: 860px) {
   .ch-pers .ch-comptes { grid-template-columns: repeat(3, minmax(0, 1fr)); }

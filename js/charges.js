@@ -869,8 +869,8 @@ function ChargesModal({ ctx, onClose }) {
               <div className="ind-fen-cel"><small>PEA</small><b className="num">{eurCourt(pea)}</b></div>
               <div className="ind-fen-cel ch-courant">
                 <div><small>{compteEnCourt('courant')}</small><b className="num">{eur(courant)}</b></div>
-                <div className="ch-part"><small>dont charges</small><b className="num">{eur(directes)}</b></div>
-                <div className="ch-part"><small>dont tampon</small><b className={`num${tampon < 0 ? ' ch-manque' : tampon < tamponMin ? ' ch-tampon-bas' : ''}`}>{eur(tampon)}{tampon >= 0 && tampon < tamponMin && <i> sur {eurCourt(tamponMin)}</i>}</b></div>
+                <div><small>dont charges</small><b className="num">{eur(directes)}</b></div>
+                <div><small>dont tampon</small><b className={`num${tampon < 0 ? ' ch-manque' : tampon < tamponMin ? ' ch-tampon-bas' : ''}`}>{eur(tampon)}{tampon >= 0 && tampon < tamponMin && <i> sur {eurCourt(tamponMin)}</i>}</b></div>
               </div>
             </div>
           </div>
