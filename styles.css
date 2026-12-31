@@ -619,7 +619,7 @@ input[type="month"] {
   animation: rowFlash 2.4s ease forwards;
 }
 .op-row.row-flash { --flash-r: 16px; }
-.portfolio-list-row.row-flash, .support-row.row-flash, .ch-ligne--revenu.row-flash { --flash-r: 22px; }
+.portfolio-list-row.row-flash, .support-row.row-flash, .ch-pers > .row-flash { --flash-r: 22px; }
 
 /* Liste des charges : lignes dans le style des opérations du compte courant */
 .charge-list { display: flex; flex-direction: column; }
@@ -787,8 +787,6 @@ input[type="month"] {
 .charge-tampon-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--text-subtle); flex-shrink: 0; vertical-align: middle; }
 .charge-legend .charge-vir-dot { margin-right: 5px; }
 /* Légende globale de la page charges. */
-.charges-legend-global { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin: 8px 0 4px; }
-.charges-legend-global .charge-vir-dot, .charges-legend-global .charge-prov-dot { margin-right: 5px; }
 .csm-name { font-weight: 600; }
 .charge-row--ro .tx-edit, .charge-row--ro .tx-delete { flex-shrink: 0; }
 
@@ -799,8 +797,6 @@ input[type="month"] {
 .seg-solo + .seg-kebab { margin-left: 0; }
 .ch-liste { border-top: 1px solid var(--border); }
 .ch-ligne { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 32px; align-items: center; gap: 8px; height: var(--ligne-petit); padding: 4px 0 4px 3px; border-bottom: 1px solid var(--border); } /* 16/11/2026 (Mockup-Listes-Fenetres) : poignée à 3 px du trait, comme le compte courant ; crayon à 11 (0 et 5 avant) */
-.ch-ligne--revenu { grid-template-columns: 34px minmax(0, 1fr) auto 32px; gap: 12px; height: var(--ligne-moyen); padding-left: 0; } /* palier MOYEN : 11 px autour de la pastille (52 avant le 26/11/2026) ; pastille SUR LA MARGE comme les listes des autres fenêtres (11 px du trait avant, 26/11/2026) */ /* pastille à 11 px du trait (0 avant) */
-.ch-ligne.ch-ligne.ch-ligne--revenu > .ch-montant { margin-right: -7px; } /* écart de 12 (le nom part comme le titre de la fenêtre), 5 avant le rond : le « € » tombe sur celui des charges (26/11/2026 ; la marge de 4 sur la pastille, sans effet dans sa colonne, est retirée) */
 .ch-grip { display: grid; place-items: center; height: 100%; color: var(--text-subtle); cursor: grab; touch-action: none; }
 .ch-nom { min-width: 0; display: grid; gap: 1px; }
 .ch-nom b { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -814,7 +810,6 @@ input[type="month"] {
 .ch-tag--perso { border-color: transparent; font-weight: 700; } /* initiales de qui paie seul : le fond pâle et le gras des pastilles des revenus (.ch-av), même taille que les autres pastilles — DEV v1315 */
 .ch-montant { white-space: nowrap; }
 .ch-montant-val { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--danger-fonce); }
-.ch-montant-val--neutre { color: var(--text); }
 .ch-montant > .cur { font-size: 14px; color: var(--text-muted); }
 .ch-montant .charge-montant-tip { color: var(--danger-fonce); }
 /* Le soulignement est celui de la PROD (.charge-montant-tip plus bas : pointillé gris discret, décalé de 3 px) — plus de bordure rouge. */
@@ -824,7 +819,6 @@ input[type="month"] {
 .ch-ligne .tx-edit { justify-self: center; }
 .ch-av { width: 34px; height: 34px; border-radius: var(--r-touche); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
 .ch-av.ch-av--petit { width: 26px; height: 26px; border-radius: 8px; font-size: 10px; }
-.settings-group-title .ch-total { margin-left: auto; padding-right: 30px; font-size: 13px; font-weight: 600; color: var(--text-light); font-variant-numeric: tabular-nums; } /* 30 px = écart 8 + colonne du crayon 22 : le « € » du total tombe sur celui des lignes */
 .ch-ajout { margin-top: 10px; }
 .ch-vide { padding: 14px 0; font-size: 13px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
 /* Une personne = un titre, puis ses lignes entre des traits, sur fond blanc (30/12/2026, CLAUDE.md §7 point 7 bis). Le prénom reste à
@@ -833,16 +827,34 @@ input[type="month"] {
 .ch-carte + .ch-carte { margin-top: 16px; }
 .ch-carte-tete { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .ch-carte-tete b { font-size: 14px; font-weight: 600; }
-.ch-reste { margin-left: auto; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ch-reste small { font-size: 12px; font-weight: 500; color: var(--text-muted); margin-right: 4px; }
-.ch-reste .cur { color: inherit; opacity: .7; }
-.ch-carte-l { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; border-top: 1px solid var(--border); }
-.ch-carte-l span:first-child { color: var(--text-light); }
-.ch-carte-l span:last-child { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Charges, un bloc par personne (31/12/2026) : tête au palier moyen (pastille de 34, écart de 12, crayon rond au bord), trois cases
+   égales dessous. Le point d'une charge est repris sur la case où elle est comptée. */
+.ch-pers { padding-bottom: 14px; }
+.ch-pers + .ch-pers { margin-top: 4px; }
+.ch-pers > .ch-carte-tete { gap: 12px; min-height: var(--ligne-moyen); }
+.ch-pers .ch-nom { flex: 1 1 0; }
+.ch-pers .ch-nom small { font-variant-numeric: tabular-nums; white-space: normal; } /* jamais coupée : le tampon passe dessous s'il manque de place */
+.ch-pers .ch-nom small > span { white-space: nowrap; }
+.ch-pers .ch-nom small i { font-style: normal; }
+.ch-pers .ch-tampon-bas { color: var(--warning-fonce); font-weight: 500; }
+.ch-pers .ch-manque { color: var(--danger-fonce); font-weight: 500; }
+.ch-pers .ind-fen-cel small > span { width: 6px; height: 6px; margin-left: 5px; vertical-align: 1px; }
+@media (max-width: 400px) {
+  .ch-pers .ind-fen { grid-auto-flow: row; grid-template-columns: 1.25fr 1fr 1fr; } /* « Compte joint » entier, de 393 à 320 px */
+}
+@media (max-width: 360px) {
+  .ch-pers .ch-nom small { display: grid; } .ch-pers .ch-nom small i { display: none; } /* revenu, puis tampon dessous */
+  .ch-pers > .ch-carte-tete { padding-bottom: 4px; }
+  .ch-pers .ind-fen { gap: 6px; }
+  .ch-pers .ind-fen-cel small > span { margin-left: 3px; width: 5px; height: 5px; }
+}
 /* Comparaison : la première colonne est figée et porte un fond PLEIN, sinon les montants passent dessous au défilement. */
 .ch-carte.cmpp { border-width: 0 0 1px; border-radius: 0; background: none; }
 .ch-carte.cmpp .cmpp-tab th { font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; padding: 6px 8px; }
 .ch-carte.cmpp .cmpp-tab td { font-size: 13px; padding: 9px 8px; }
+@media (max-width: 400px) { .ch-carte.cmpp .cmpp-tab th, .ch-carte.cmpp .cmpp-tab td { padding-left: 5px; padding-right: 5px; } } /* « Comparer » : cinq colonnes sans défiler à 393 px */
+.cmp-court { display: none; }
+@media (max-width: 389px) { .cmp-long { display: none; } .cmp-court { display: inline; } } /* « Cpt joint » là où « Compte joint » déborderait (idée de l'utilisateur) */
 .ch-carte.cmpp .cmpp-tab td.cmpp-sc, .ch-carte.cmpp .cmpp-tab th.cmpp-sc { background: var(--surface); padding-left: 0; box-shadow: none; }
 .ch-carte.cmpp .cmpp-tab th:last-child, .ch-carte.cmpp .cmpp-tab td:last-child { padding-right: 0; }
 .ch-carte.cmpp .cmpp-tab tr.ref td, .ch-carte.cmpp .cmpp-tab tr.ref td.cmpp-sc { background: var(--surface); }
@@ -1520,12 +1532,12 @@ input[type="month"] {
 .modal .support-row > .support-main { margin-right: -7px; }
 .supports-groupe .support-edit-row > .support-edit-cible { margin-right: -7px; } /* écart de 12 depuis les trois paliers (10 avant) : le nom part comme le titre */
 .modal .support-row > .tx-edit, .op-row > .tx-edit, .supports-groupe .support-edit-row > .tx-edit, .portfolio-list-row > .portfolio-list-arrow,
-.section-block.ops-c .tx-row > .tx-edit, .liste-rec .recurring-row > .tx-edit, .liste-rec .composite-comp-row > .tx-edit, .modal .tx-row.tr-row > .tx-edit, .ch-ligne > .tx-edit {
+.section-block.ops-c .tx-row > .tx-edit, .liste-rec .recurring-row > .tx-edit, .liste-rec .composite-comp-row > .tx-edit, .modal .tx-row.tr-row > .tx-edit, .ch-ligne > .tx-edit, .ch-pers > .ch-carte-tete > .tx-edit {
   position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
   background: transparent; color: var(--text-muted); transition: background 0.12s, color 0.12s;
 }
 .modal .support-row > .tx-edit::after, .op-row > .tx-edit::after, .supports-groupe .support-edit-row > .tx-edit::after,
-.section-block.ops-c .tx-row > .tx-edit::after, .liste-rec .recurring-row > .tx-edit::after, .liste-rec .composite-comp-row > .tx-edit::after, .modal .tx-row.tr-row > .tx-edit::after, .ch-ligne > .tx-edit::after { content: ""; position: absolute; inset: -6px; }
+.section-block.ops-c .tx-row > .tx-edit::after, .liste-rec .recurring-row > .tx-edit::after, .liste-rec .composite-comp-row > .tx-edit::after, .modal .tx-row.tr-row > .tx-edit::after, .ch-ligne > .tx-edit::after, .ch-pers > .ch-carte-tete > .tx-edit::after { content: ""; position: absolute; inset: -6px; }
 /* PISTE A MINIMALE (26/11/2026, décision de l'utilisateur, planche « Paliers ») : compte courant, récurrents, tickets resto et charges
    prennent le crayon ROND des autres listes — poignée, case et colonnes de gauche INTACTES. Écart de 5 px avant le rond (la grille en
    a déjà 5 ; 8 pour les charges, d'où −3). Classes doublées : passent devant les décalages des v1243-v1250, plus bas. */
@@ -1535,9 +1547,9 @@ input[type="month"] {
   .support-row.support-row:hover, .op-row.op-row:hover, .supports-groupe .support-edit-row.support-edit-row:hover, .portfolio-list-row.portfolio-list-row:hover,
   .tx-row.tx-row:hover:not(.drag-over-nest), .recurring-row.recurring-row:hover:not(.drag-over-nest) { background: transparent; } /* `:not(.drag-over-nest)` (27/11/2026) : le glisser-déposer suit le pointeur, la ligne visée est donc survolée — sans cette exception, elle perdait son fond violet de rangement */ /* compte courant, récurrents, tickets resto : depuis le crayon rond (26/11/2026, relevé de l'utilisateur) */ /* classes doublées : les anciennes règles de survol sont plus bas dans le fichier */
   .modal .support-row:hover > .tx-edit, .op-row:hover > .tx-edit, .supports-groupe .support-edit-row:hover > .tx-edit, .portfolio-list-row:hover > .portfolio-list-arrow,
-  .section-block.ops-c .tx-row:hover > .tx-edit, .liste-rec .recurring-row:hover > .tx-edit, .liste-rec .composite-comp-row:hover > .tx-edit, .modal .tx-row.tr-row:hover > .tx-edit, .ch-ligne:hover > .tx-edit { background: var(--surface-hover); color: var(--text-light); }
+  .section-block.ops-c .tx-row:hover > .tx-edit, .liste-rec .recurring-row:hover > .tx-edit, .liste-rec .composite-comp-row:hover > .tx-edit, .modal .tx-row.tr-row:hover > .tx-edit, .ch-ligne:hover > .tx-edit, .ch-pers > .ch-carte-tete:hover > .tx-edit { background: var(--surface-hover); color: var(--text-light); }
   .modal .support-row > .tx-edit:hover, .op-row > .tx-edit:hover, .supports-groupe .support-edit-row > .tx-edit:hover,
-  .section-block.ops-c .tx-row > .tx-edit:hover, .liste-rec .recurring-row > .tx-edit:hover, .liste-rec .composite-comp-row > .tx-edit:hover, .modal .tx-row.tr-row > .tx-edit:hover, .ch-ligne > .tx-edit:hover { background: var(--border); color: var(--text); }
+  .section-block.ops-c .tx-row > .tx-edit:hover, .liste-rec .recurring-row > .tx-edit:hover, .liste-rec .composite-comp-row > .tx-edit:hover, .modal .tx-row.tr-row > .tx-edit:hover, .ch-ligne > .tx-edit:hover, .ch-pers > .ch-carte-tete > .tx-edit:hover { background: var(--border); color: var(--text); }
 }
 /* ZONES DE TOUCHER élargies sans rien déplacer (15/11/2026, simulation Mockup-Zones-Toucher validée par l'utilisateur) :
    - la poignée couvre toute la hauteur de la ligne et 19 px de large (sa colonne de 14 + l'écart de 5), jusqu'à la case sans la
@@ -1772,7 +1784,6 @@ input[type="month"] {
 .section-accueil { margin-top: 22px; } /* 22 comme .section-block des rubriques (14/11/2026) : à 24, « Mes rubriques » tombait 2 px plus bas que les titres des autres vues */
 .section-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
 .section-tete h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
-.section-aide { color: var(--text-muted); font-size: 13px; font-weight: 400; }
 /* La pile : chaque carte fait 159 px ; la suivante remonte de 94, donc on voit 65 px de chacune (le nom et le
    montant) et la dernière entière. Sur ordinateur, côte à côte. */
 .pile-rub { display: grid; --n: 4; } /* --n : le nombre de rubriques actives, reposé en ligne par la vue */
@@ -1860,7 +1871,7 @@ input[type="month"] {
 /* Les deux pastilles fines sous la carte du compte courant : « Reste mois préc. » et « Tickets resto ». */
 .pastilles-cc { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin: -4px 0 16px; }
 /* Une seule pastille (actifs physiques, DEV v1316 : pas de cash, donc pas de « Versé ») : toute la largeur au téléphone,
-   au-delà, une moitié de carte, comme les paires des autres rubriques (260 px fixes avant le 30/12/2026). Spécificité au-dessus de `.vue-rub > .colle .pastilles-cc`. */
+   au-delà, une moitié de carte, comme les paires des autres rubriques ; aussi la page d'une enveloppe depuis le 31/12/2026 (260 px fixes avant le 30/12/2026). Spécificité au-dessus de `.vue-rub > .colle .pastilles-cc`. */
 .vue-rub > .colle .pastilles-cc.pastilles-cc--seule { grid-template-columns: 1fr; }
 @media (min-width: 641px) { .vue-rub > .colle .pastilles-cc.pastilles-cc--seule { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* L'achat reconstruit à la migration n'a pas de date : « date à saisir », en ambre (DEV v1316). */
@@ -1891,7 +1902,6 @@ input[type="month"] {
 .pastille-cc b { font-size: 13px; font-weight: 600; white-space: nowrap; }
 /* Enveloppe, très petits téléphones : sans les icônes, « Non investi » et « Màj » tiennent à 320 px (petits montants). Deux moitiés ÉGALES à toutes
    les largeurs, alignées sur les deux chiffres de la carte : « Non investi » reste faible (décision de l'utilisateur, 30/12/2026). */
-@media (max-width: 360px) { .pastilles-cc--env .pastille-cc { padding: 0 8px; gap: 4px; } .pastilles-cc--env .pastille-cc-ico { display: none; } }
 .pastille-cc-tr { cursor: pointer; }
 .pastille-cc-tr .pastille-cc-ico { color: var(--tr-clair); } /* exception TR, cf. --tr-clair */
 .pastille-cc-chev { color: var(--text-subtle); font-size: 16px; line-height: 1; margin-left: -2px; }

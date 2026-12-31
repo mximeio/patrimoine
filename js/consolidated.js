@@ -402,10 +402,9 @@ function RubriqueSquelette({ rubrique, page = {} }) {
       <span className="portfolio-list-arrow" aria-hidden="true">›</span>
     </button>
   );
-  const entete = (classeIcone, icone, titre, nombre, outils) => (
+  const entete = (classeIcone, icone, titre, outils) => (
     <div className="section-header">
       <div className="section-title"><span className={`section-icon ${classeIcone}`}><Icon name={icone} size={14} /></span>{titre}</div>
-      {nombre !== null && <span className="section-aide">{nombre}</span>}
       {outils}
     </div>
   );
@@ -417,7 +416,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
           pied={[{ label: 'Intérêts perçus', value: barre('sq--clair sq-mt') }, { label: 'Dernière opération', court: 'Dernière op.', value: barre('sq--clair sq-mt') }]} />
       </div>
       <div className="section-block">
-        {entete('savings', 'piggy', "Mes comptes d'épargne", n('lignes'))}
+        {entete('savings', 'piggy', "Mes comptes d'épargne")}
         <div>{Array.from({ length: n('lignes') }, (_, i) => ligneListe(i, 'savings', false))}</div>
       </div>
     </>);
@@ -441,7 +440,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
         )}
       </div>
       <div className="section-block">
-        {entete('invest', 'layers', 'Mes enveloppes', n('lignes'))}
+        {entete('invest', 'layers', 'Mes enveloppes')}
         <div>{Array.from({ length: n('lignes') }, (_, i) => ligneListe(i, 'investments', true))}</div>
       </div>
     </>);
@@ -463,7 +462,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
         </div>
       </div>
       <div className="section-block" style={{ marginBottom: 16 }}>
-        {entete('physical', 'coin', 'Actifs détenus', n('detenus'))}
+        {entete('physical', 'coin', 'Actifs détenus')}
         <div>
           {Array.from({ length: n('detenus') }, (_, i) => (
             <div key={i} className="support-row">
@@ -481,7 +480,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
         </div>
       </div>
       <div className="section-block">
-        {entete('physical', 'list', 'Opérations récentes', null,
+        {entete('physical', 'list', 'Opérations récentes',
           <div className="ops-outils"><button type="button" className="btn btn-accent ops-nouvelle" tabIndex={-1} aria-hidden="true"><Icon name="plus" size={15} /> Nouvelle</button></div>)}
         <div>
           {Array.from({ length: n('operations') }, (_, i) => (

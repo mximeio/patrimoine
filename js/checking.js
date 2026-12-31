@@ -90,9 +90,7 @@ function CheckingConsolidatedView({ ctx, onOpenAccount }) {
             <span className="section-icon checking"><Icon name="creditCard" size={14} /></span>
             Mes comptes courants
           </div>
-          {/* Le nombre de comptes, comme « Actifs détenus » : le « + Nouveau » des v1298-v1299 est parti dans « ⋯ › Réglages »
-              (harmonisation du 26/11/2026), au téléphone comme à l'ordinateur. */}
-          <span className="section-aide">{accountsWithBalance.length}</span>
+          {/* Le titre seul (31/12/2026, décision de l'utilisateur) : la liste se compte d'un coup d'œil. L'ajout est dans « ⋯ › Réglages ». */}
         </div>
         <div>
           {accountsWithBalance.map((acc, i) => {
@@ -699,7 +697,7 @@ function CheckingView({ ctx, onBack }) {
               {ctx.chargesMember && (
                 <button className="dropdown-item" onClick={() => setShowCharges(true)}>
                   <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="receipt" size={14} /></span>
-                  Répartition des charges
+                  Charges
                 </button>
               )}
               <button className="dropdown-item" onClick={() => setShowReglages(true)}>

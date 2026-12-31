@@ -182,7 +182,6 @@ function PhysicalView({ ctx }) {
             <span className="section-icon physical"><Icon name="coin" size={14} /></span>
             Actifs détenus
           </div>
-          <span className="section-aide">{detenus.length}</span>
         </div>
         <div>
           {sortByNumber(detenus, (x) => physicalCurrentValue(x.a)).map(({ a, d }) => (

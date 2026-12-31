@@ -161,7 +161,7 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
                 montent dans la pastille du pourcentage (« +13.37 % · +1.65 € de div. »), seulement s'il y en a. Le
                 « dont … de div. » du portrait (26/10/2026) est retiré : le pied ne passe jamais à la ligne. */}
       {/* DEUX CHIFFRES (30/12/2026, décision de l'utilisateur) : Plus-value et VERSÉ, la somme mise de sa poche (celle du plafond du
-          PEA). « Investi » et « Non investi » s'affichent en touchant « Versé » : pas de rangée ajoutée ici, chaque enveloppe montre son « Non investi ».
+          PEA). « Investi » et « Non investi » s'affichent en touchant « Versé », ici comme sur la page d'une enveloppe.
           ⚠️ Versé ≠ Investi + Non investi dès qu'il y a un dividende, une vente avec gain ou un retrait (cf. compute.js) : ne pas
           le déduire des deux autres. */}
       <div className="colle">
@@ -209,9 +209,7 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
             <span className="section-icon invest"><Icon name="layers" size={14} /></span>
             Mes enveloppes
           </div>
-          {/* Le nombre d'enveloppes, comme « Actifs détenus » : le « + Nouvelle » des v1298-v1299 est parti dans « ⋯ › Réglages »
-              (harmonisation du 26/11/2026), au téléphone comme à l'ordinateur. */}
-          <span className="section-aide">{portfolios.length}</span>
+          {/* Le titre seul (31/12/2026, décision de l'utilisateur) : la liste se compte d'un coup d'œil. L'ajout est dans « ⋯ › Réglages ». */}
         </div>
         <div>
           {portfoliosParValeur.map((p, i) => (
@@ -439,7 +437,7 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
               version de ce commentaire les énumérait, et ils ont changé le jour
               même. Le CHANGELOG porte le tableau complet. */}
       {/* Même « dont … de div. » que la vue Investissements (motif écrit là-bas). */}
-      {/* Deux chiffres, comme la vue Investissements (motif écrit là-bas) ; « Investi » en touchant « Versé ». */}
+      {/* Deux chiffres, comme la vue Investissements (motif écrit là-bas) ; « Investi » et « Non investi » en touchant « Versé ». */}
       <div className="colle">
       <CarteDeTete
         module="investments" libelle="Valeur" montant={stats.totalValue}
@@ -468,18 +466,14 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
         pied={[
           { label: 'Plus-value', value: `${positive ? '+' : ''}${fmt(stats.totalGain)} €` },
           { label: 'Versé', value: `${fmt(stats.totalDeposited)} €`, souligne: true,
-            bulle: `Investi : ${fmt(stats.totalInvested)} €` },
+            bulle: <>Investi : {fmt(stats.totalInvested)} €<br />Non investi : {fmt(stats.cashRemaining)} €</>,
+            bulleLue: `Investi : ${fmt(stats.totalInvested)} €, non investi : ${fmt(stats.cashRemaining)} €` },
         ]}
       />
 
-      {/* Deux pastilles fines : « Non investi » (à la place de « Versé » depuis le 30/12/2026) et « Màj », qui ouvre la mise à
-          jour des valeurs. */}
-      <div className="pastilles-cc pastilles-cc--env">
-        <div className="pastille-cc">
-          <span className="pastille-cc-ico"><Icon name="coin" size={13} /></span>
-          <span className="pastille-cc-lib">Non investi</span>
-          <b className="num">{eur(stats.cashRemaining)}</b>
-        </div>
+      {/* Une seule pastille, « Màj », comme les actifs physiques (31/12/2026) : « Non investi » est passé dans la bulle de « Versé ».
+          Elle ouvre la mise à jour des valeurs. */}
+      <div className="pastilles-cc pastilles-cc--seule">
         <button type="button" className="pastille-cc pastille-cc-ouvre" onClick={() => setModal('values')} aria-label="Mettre à jour les valeurs">
           <span className="pastille-cc-ico"><Icon name="calendar" size={13} /></span>
           <span className="pastille-cc-lib">Màj</span>
@@ -496,7 +490,6 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
             <span className="section-icon invest"><Icon name="list" size={14} /></span>
             Supports détenus
           </div>
-          <span className="section-aide">{stats.positions.length}</span>
         </div>
         <div>
           {sortByNumber(stats.positions, p => p.current).map(p => (

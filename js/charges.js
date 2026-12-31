@@ -100,6 +100,44 @@ function scenarioSummary(sc, people) {
   return { nets, aPayer, restant, virement, provision };
 }
 
+// TAMPON (31/12/2026) : ce qui reste sur le compte courant une fois tout viré. Réglé par personne ET par scénario, dans
+// `incomes[personId].tampon` ; absent ou vide = 300 € (la valeur en dur d'avant), un 0 saisi reste 0.
+const TAMPON_DEFAUT = 300;
+const tamponMinDe = (income) => {
+  const t = income?.tampon;
+  return t == null || t === '' || !Number.isFinite(Number(t)) ? TAMPON_DEFAUT : Math.max(0, Number(t));
+};
+
+// Où va l'argent d'une personne, à partir de `scenarioSummary`. `restant` est déjà net des charges (compte joint et part
+// mensuelle des annuelles comprises).
+//  - Livret A : arrondi au 5 SUPÉRIEUR (v526 — la dizaine au plus proche pouvait SOUS-provisionner).
+//  - Le DÉPASSEMENT (arrondi − exact) est retiré du reste avant le partage PEA / tampon : chaque euro n'apparaît qu'une fois.
+//  - PEA : arrondi au 5 INFÉRIEUR (v527), jamais négatif, pour garder au moins `tamponMin`.
+//  - `tampon` négatif = il manque de l'argent pour couvrir le mois.
+function syntheseDe(sum, personId, tamponMin) {
+  const exact = sum.provision[personId] || 0;
+  const livret = Math.ceil(exact / 5) * 5;
+  const alloue = r2((sum.restant[personId] || 0) - r2(livret - exact));
+  const pea = Math.max(0, Math.floor(r2(alloue - tamponMin) / 5) * 5);
+  return { compteJoint: sum.virement[personId] || 0, livret, pea, tampon: r2(alloue - pea) };
+}
+
+// Les revenus tels qu'ils partent en base : des nombres, « vide → 0 » — SAUF le tampon, où vide veut dire « 300 € par
+// défaut » : la clé est alors omise, jamais écrite à 0.
+function revenusAEcrire(incomes) {
+  const out = {};
+  Object.keys(incomes || {}).forEach(pid => {
+    const src = incomes[pid] || {};
+    const dst = {};
+    Object.keys(src).forEach(k => {
+      if (k === 'tampon' && (src[k] == null || src[k] === '')) return;
+      dst[k] = r2(parseFloat(src[k]) || 0);
+    });
+    out[pid] = dst;
+  });
+  return out;
+}
+
 const SPLIT_LABELS = { percent: 'Pourcentage', prorata: 'Prorata', perso: 'Montants' };
 
 // Champ montant des Charges : réutilise AmountInput (clavier décimal iOS,
@@ -129,7 +167,8 @@ const PERSON_COLORS_LIGHT = ['#fffbeb', '#ecfdf5'];
 const personLightAt = (i) => PERSON_COLORS_LIGHT[i] || (i === 0 ? '#fffbeb' : '#ecfdf5');
 
 // Montant avec le « € » en symbole atténué (cohérent avec le reste de l'app).
-const eurEl = (n) => <>{fmt(n)} <span className="cur">€</span></>;
+// Sans centimes quand il n'y en a pas : « 3 150 € », mais « 3 150.50 € ».
+const eurCourt = (n) => (Number.isInteger(r2(n || 0)) ? `${fmtNoDec(n)} €` : eur(n));
 // Initiales du libellé (ex. "Jean Dupont" → "JD", "Marie-Claire B" → "MCB").
 const initials = (label) => {
   const caps = (label || '').match(/[A-ZÀ-Ý]/g);
@@ -174,8 +213,8 @@ function ChargeRow({ c, index, people, nets, onEdit, onRemove, onDrop }) {
   // l'utilisateur pour alléger les listes) : une seule ligne. À côté du libellé, la pastille du partage (« Prorata »,
   // « 50/50 », « Montants »), ou les INITIALES de la personne qui paie seule — au style des pastilles des revenus (`.ch-av`) :
   // fond pâle de la personne, texte en gras, sans filet (DEV v1315, planche « Initiales » du même canevas) ; puis le point indigo du
-  // virement mensuel (compte joint) et le point ambre de la provision (livret), expliqués une fois sous les listes
-  // (`.charges-legend-global`). L'équivalent par mois d'une charge annuelle passe dans la bulle du montant.
+  // virement mensuel (compte joint) et le point ambre de la provision (livret), posés aussi sur leur case dans la synthèse
+  // (31/12/2026 ; une légende sous les listes avant). L'équivalent par mois d'une charge annuelle passe dans la bulle du montant.
   // (Avant : version A′ du 15/11/2026, pastilles « Compte joint » et « Livret » en toutes lettres sous le libellé.)
   const sp = c.split || {};
   const seule = sp.mode === 'perso'
@@ -188,7 +227,7 @@ function ChargeRow({ c, index, people, nets, onEdit, onRemove, onDrop }) {
         ? <span className="ch-tag ch-tag--perso" title={`Payée par ${seule.label}`} style={{ color: personTextAt(iSeule), background: personLightAt(iSeule) }}>{initials(seule.label)}</span>
         : <span className="ch-tag">{partageEnMots(c, people) === 'Au prorata' ? 'Prorata' : partageEnMots(c, people) === 'Montants fixés' ? 'Montants' : partageEnMots(c, people)}</span>}
       {c.joint && <span className="charge-vir-dot" role="img" title="Virement mensuel (compte joint)" aria-label="Compte joint" />}
-      {annuelle && c.provision !== false && <span className="charge-prov-dot" role="img" title="Provision mensuelle (livret)" aria-label="Livret" />}
+      {annuelle && c.provision !== false && <span className="charge-prov-dot" role="img" title="Provision mensuelle (Livret A)" aria-label="Livret A" />}
     </>
   );
   const bulleParts = (
@@ -409,7 +448,7 @@ function ChargeForm({ initial, people, nets, onSubmit, onDelete, defaultPeriod =
 
       {/* Le gabarit commun des interrupteurs de fenêtre (26/11/2026, planche « Paramètres complets ») : nom 14, aide 12, sur la marge. */}
       <div className="settings-groupe">
-        <ModuleToggleRow label={annual ? 'Provision mensuelle (livret)' : 'Virement mensuel (compte joint)'}
+        <ModuleToggleRow label={annual ? 'Provision mensuelle (Livret A)' : 'Virement mensuel (compte joint)'}
           enabled={annual ? provision : mensuel} onChange={(v) => annual ? setProvision(v) : setMensuel(v)} />
       </div>
 
@@ -435,7 +474,7 @@ function ScenarioForm({ nom, estReference, peutSupprimer, onClose, onSubmit, onD
   const [valeur, setValeur] = useState(nom || '');
   const [reference, setReference] = useState(!!estReference);
   return (
-    <Modal title="Scénario" icon="receipt" subtitle="Répartition des charges" onClose={onClose} dirty={valeur !== (nom || '') || reference !== !!estReference}>
+    <Modal title="Scénario" icon="receipt" subtitle="Charges" onClose={onClose} dirty={valeur !== (nom || '') || reference !== !!estReference}>
       <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit(valeur.trim() || 'Sans nom', reference); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <label className="label">Nom du scénario</label>
@@ -463,15 +502,20 @@ function ScenarioForm({ nom, estReference, peutSupprimer, onClose, onSubmit, onD
   );
 }
 
-// Fenêtre « Revenu net » d'une personne, pour le scénario affiché.
-function RevenuForm({ personne, scenario, valeur, onClose, onSubmit }) {
+// Fenêtre « Revenu et tampon » d'une personne, pour le scénario affiché.
+function RevenuForm({ personne, scenario, valeur, tampon, onClose, onSubmit }) {
   const [v, setV] = useState(valeur);
+  const [t, setT] = useState(tampon);
   return (
-    <Modal title="Revenu net" icon="receipt" subtitle={`${scenario} · ${personne}`} onClose={onClose} dirty={String(v ?? '') !== String(valeur ?? '')}>
-      <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit(v); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <Modal title="Revenu et tampon" icon="receipt" subtitle={`${scenario} · ${personne}`} onClose={onClose} dirty={String(v ?? '') !== String(valeur ?? '') || String(t ?? '') !== String(tampon ?? '')}>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit(v, t); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <label className="label">Revenu net mensuel</label>
           <div className="unite-eur"><AmountInput className="input" value={v} onChange={setV} placeholder="0.00" /></div>
+        </div>
+        <div>
+          <label className="label">Tampon minimum<AideChamp>Ce que tu veux garder sur ton compte courant chaque mois, avant de verser sur le PEA. Laissé vide : {TAMPON_DEFAUT} €.</AideChamp></label>
+          <div className="unite-eur"><AmountInput className="input" value={t} onChange={setT} placeholder={fmt(TAMPON_DEFAUT)} /></div>
         </div>
         <button type="submit" className="btn btn-accent btn-lg">Enregistrer</button>
       </form>
@@ -501,18 +545,9 @@ function ChargesModal({ ctx, onClose }) {
       // `AmountInput` propage désormais '' sur un champ vidé (10/08/2026).
       // Sans ça, la chaîne '' partirait dans le document PARTAGÉ, où tous les
       // calculs « au prorata des salaires nets » la liraient comme un montant.
-      // ⚠️ Ne PAS remonter cette coercition dans `setIncome` : ce setter nourrit
+      // ⚠️ Ne PAS remonter cette coercition dans `setIncomes` : ce setter nourrit
       // aussi l'affichage, et le champ se remplirait d'un 0 au blur.
-      const scenarios = (data.scenarios || []).map(sc => {
-        const incomes = {};
-        Object.keys(sc.incomes || {}).forEach(pid => {
-          const src = sc.incomes[pid] || {};
-          const dst = {};
-          Object.keys(src).forEach(k => { dst[k] = r2(parseFloat(src[k]) || 0); });
-          incomes[pid] = dst;
-        });
-        return { ...sc, incomes };
-      });
+      const scenarios = (data.scenarios || []).map(sc => ({ ...sc, incomes: revenusAEcrire(sc.incomes) }));
       ctx.updateJoint({
         people: data.people,
         scenarios,
@@ -571,8 +606,8 @@ function ChargesModal({ ctx, onClose }) {
   // le blur (l'effet de resynchronisation d'`AmountInput` relit `value`), donc
   // ramenait exactement le défaut qu'on corrige. La coercition se fait à
   // l'ÉCRITURE, dans l'effet debouncé ci-dessous.
-  const setIncome = (personId, field, val) =>
-    patchActive({ incomes: { ...active.incomes, [personId]: { ...(active.incomes?.[personId] || {}), [field]: val } } });
+  const setIncomes = (personId, patch) =>
+    patchActive({ incomes: { ...active.incomes, [personId]: { ...(active.incomes?.[personId] || {}), ...patch } } });
   const setPersonLabel = (personId, label) =>
     setData(d => ({ ...d, people: d.people.map(p => p.id === personId ? { ...p, label } : p) }));
 
@@ -643,7 +678,7 @@ function ChargesModal({ ctx, onClose }) {
   // null = fermé, 'new' = création, objet charge = édition
   const [editingCharge, setEditingCharge] = useState(null);
   const [editingScenario, setEditingScenario] = useState(false); // fenêtre « Scénario » (nom, référence, suppression)
-  const [editingRevenu, setEditingRevenu] = useState(null); // id de la personne dont on modifie le revenu net
+  const [editingRevenu, setEditingRevenu] = useState(null); // id de la personne dont on modifie le revenu et le tampon
   const showToastCharges = ctx.showToast;
 
   // ---- Comparaison ----
@@ -681,11 +716,11 @@ function ChargesModal({ ctx, onClose }) {
     { label: 'Revenu net', key: 'nets', dir: 'more-good' },
     { label: 'Charges', key: 'aPayer', dir: 'more-bad' },
     { label: 'Il reste', key: 'restant', dir: 'more-good' },
-    { label: 'Virement', key: 'virement', dir: 'neutral' },
+    { label: 'Compte joint', court: 'Cpt joint', key: 'virement', dir: 'neutral' },
   ];
 
   return (
-    <Modal liste title="Répartition des charges" icon="receipt" subtitle="Compte partagé" size="xl" onClose={onClose}>
+    <Modal liste title="Charges" icon="receipt" subtitle="Compte partagé" size="xl" onClose={onClose}>
       {/* Barre d'onglets : rail segmented des scénarios (défilant, pastille
           glissante) + « + » (action, hors rail) + « Comparer » épinglé à
           droite — TOUJOURS visible, icône + texte, même sur mobile. */}
@@ -724,19 +759,39 @@ function ChargesModal({ ctx, onClose }) {
 
       {view === 'scenario' ? (
         <>
-          {/* Revenus nets : une ligne par personne, le crayon ouvre la fenêtre « Revenu net » (on ne saisit rien
-              directement dans une liste — règle de l'app). */}
-          <h3 className="settings-group-title">Revenus nets</h3>
-          <div className="ch-liste">
-            {people.map((p, i) => (
-              <div key={p.id} className="ch-ligne ch-ligne--revenu" data-locate={`rev-${p.id}`}>
-                <span className="ch-av" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span>
-                <span className="ch-nom"><b>{p.label}</b></span>
-                <span className="ch-montant"><span className="ch-montant-val ch-montant-val--neutre">{fmt(Number(active.incomes?.[p.id]?.net) || 0)}</span> <span className="cur">€</span></span>
-                <button className="tx-edit" onClick={() => setEditingRevenu(p.id)} title="Modifier"><Icon name="pencil" size={13} /></button>
+          {/* SYNTHÈSE EN TÊTE (31/12/2026, choix de l'utilisateur sur maquette) : un bloc par personne — son revenu et son tampon
+              en gris, le crayon qui les modifie, puis les trois DESTINATIONS du mois. Elle remplace la section « Revenus nets »,
+              les lignes de la synthèse et la légende des points (chaque point est posé sur sa case). « Il reste » n'y est plus :
+              c'était le PEA + le tampon, à l'arrondi du livret près ; la vue « Comparer » le donne toujours. */}
+          <h3 className="settings-group-title">Synthèse — {active.name}<AideChamp>Où va l'argent chaque mois. Le Livret A met de côté les charges annuelles, arrondi aux 5 € supérieurs. Le PEA reçoit le reste, arrondi aux 5 € inférieurs, une fois le tampon gardé sur le compte courant.</AideChamp></h3>
+          {people.map((p, i) => {
+            const tamponMin = tamponMinDe(active.incomes?.[p.id]);
+            const { compteJoint, livret, pea, tampon } = syntheseDe(sum, p.id, tamponMin);
+            return (
+              <div key={p.id} className="ch-carte ch-pers">
+                <div className="ch-carte-tete" data-locate={`rev-${p.id}`}>
+                  <span className="ch-av" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span>
+                  <span className="ch-nom">
+                    <b>{p.label}</b>
+                    <small>
+                      <span>Revenu {eurCourt(sum.nets[p.id])}</span><i> · </i>
+                      {tampon < 0
+                        ? <span className="ch-manque">il manque {eur(-tampon)}</span>
+                        : tampon < tamponMin
+                          ? <span className="ch-tampon-bas">tampon {eur(tampon)} sur {eurCourt(tamponMin)}</span>
+                          : <span>tampon {eur(tampon)}</span>}
+                    </small>
+                  </span>
+                  <button className="tx-edit" onClick={() => setEditingRevenu(p.id)} title="Modifier le revenu et le tampon" aria-label={`Modifier le revenu et le tampon de ${p.label}`}><Icon name="pencil" size={13} /></button>
+                </div>
+                <IndicateursFenetre cellules={[
+                  { label: <>Compte joint<span className="charge-vir-dot" /></>, value: eur(compteJoint) },
+                  { label: <>Livret A<span className="charge-prov-dot" /></>, value: eurCourt(livret) },
+                  { label: 'PEA', value: eurCourt(pea) },
+                ]} />
               </div>
-            ))}
-          </div>
+            );
+          })}
 
           {/* Charges — deux listes (mensuelles / annuelles), édition via sous-modale.
               On garde l'index d'origine dans active.charges pour le glisser-déposer. */}
@@ -744,8 +799,6 @@ function ChargesModal({ ctx, onClose }) {
             const indexed = (active.charges || []).map((c, index) => ({ c, index }));
             const monthly = indexed.filter(x => x.c.period !== 'annual');
             const annual = indexed.filter(x => x.c.period === 'annual');
-            const totalMensuel = monthly.reduce((t, x) => t + chargeTotalOf(x.c), 0);
-            const totalAnnuel = annual.reduce((t, x) => t + chargeTotalOf(x.c), 0);
             const renderRow = ({ c, index }) => (
               <ChargeRow
                 key={c.id}
@@ -761,56 +814,20 @@ function ChargesModal({ ctx, onClose }) {
             const emptyMsg = (txt) => <div className="ch-vide">{txt}</div>;
             return (
               <>
-                <h3 className="settings-group-title">Charges mensuelles<span className="ch-total">{eurEl(totalMensuel)}</span></h3>
+                <h3 className="settings-group-title">Charges mensuelles</h3>
                 <div className="ch-liste">
                   {monthly.length ? monthly.map(renderRow) : emptyMsg('Aucune charge mensuelle pour ce scénario.')}
                 </div>
                 <button className="btn-add ch-ajout" onClick={() => setEditingCharge('new')}>Ajouter une charge mensuelle</button>
 
-                <h3 className="settings-group-title">Charges annuelles<AideChamp>Réparties sur 12 mois ; celles qui portent le point ambre sont provisionnées chaque mois sur le livret.</AideChamp><span className="ch-total">par mois : {eurEl(totalAnnuel / 12)}</span></h3>
+                <h3 className="settings-group-title">Charges annuelles<AideChamp>Réparties sur 12 mois ; celles qui portent le point ambre sont mises de côté chaque mois sur le Livret A.</AideChamp></h3>
                 <div className="ch-liste">
                   {annual.length ? annual.map(renderRow) : emptyMsg('Aucune charge annuelle.')}
                 </div>
                 <button className="btn-add ch-ajout" onClick={() => setEditingCharge('new-annual')}>Ajouter une charge annuelle</button>
-                {/* La légende des points (DEV v1314, celle d'avant la version 2) : une fois, sous les deux listes. */}
-                <div className="charges-legend-global">
-                  <span><span className="charge-vir-dot" /> Virement mensuel (compte joint)</span>
-                  <span><span className="charge-prov-dot" /> Provision mensuelle (livret)</span>
-                </div>
               </>
             );
           })()}
-
-          {/* Synthèse : un titre par personne, puis ses lignes, comme « Mettre à jour les valeurs ». */}
-          <h3 className="settings-group-title">Synthèse — {active.name}<AideChamp>La provision du livret est arrondie aux 5 € supérieurs, le PEA aux 5 € inférieurs, et le tampon garde au moins 300 € sur le compte courant.</AideChamp></h3>
-          {people.map((p, i) => {
-            // Répartition de « Il reste » (déjà net du virement et de la provision, qui sont dans « À payer »).
-            //  - Provision : arrondie au 5 SUPÉRIEUR (v526 — l'ancienne dizaine au plus proche pouvait SOUS-provisionner).
-            //  - Le DÉPASSEMENT (provision arrondie − exacte) est retiré du reste avant le partage PEA/Tampon : chaque euro
-            //    n'apparaît qu'une seule fois (variante « B » validée).
-            //  - Tampon : au moins TAMPON_MIN → on arrondit le PEA À L'INFÉRIEUR, par crans de 5 (v527).
-            const restant = sum.restant[p.id];
-            const virement = sum.virement[p.id];
-            const provisionExact = sum.provision[p.id] || 0;
-            const provision = Math.ceil(provisionExact / 5) * 5;
-            const alloue = r2(restant - r2(provision - provisionExact));
-            const TAMPON_MIN = 300;
-            const pea = Math.max(0, Math.floor((alloue - TAMPON_MIN) / 5) * 5);
-            const tampon = r2(alloue - pea);
-            return (
-              <div key={p.id} className="ch-carte">
-                <div className="ch-carte-tete">
-                  <span className="ch-av ch-av--petit" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span>
-                  <b>{p.label}</b>
-                  <span className="ch-reste" style={{ color: restant >= 0 ? 'var(--success-fonce)' : 'var(--danger-fonce)' }}><small>Il reste</small>{eurEl(restant)}</span>
-                </div>
-                {virement > 0 && <div className="ch-carte-l"><span>Virement au compte joint</span><span>{eurEl(virement)}</span></div>}
-                {provision > 0 && <div className="ch-carte-l"><span>Provision sur le livret</span><span>{eurEl(provision)}</span></div>}
-                <div className="ch-carte-l"><span>PEA</span><span>{eurEl(pea)}</span></div>
-                <div className="ch-carte-l"><span>Tampon sur le compte courant</span><span>{eurEl(tampon)}</span></div>
-              </div>
-            );
-          })}
         </>
       ) : (
         /* ---- Vue Comparaison : un tableau par personne, scénarios en lignes ---- */
@@ -826,7 +843,7 @@ function ChargesModal({ ctx, onClose }) {
                   <thead>
                     <tr>
                       <th className="cmpp-sc">Scénario</th>
-                      {cmpRows.map(r => <th key={r.key}>{r.label}</th>)}
+                      {cmpRows.map(r => <th key={r.key} title={r.label} aria-label={r.label}>{r.court ? <><span className="cmp-long">{r.label}</span><span className="cmp-court">{r.court}</span></> : r.label}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -876,8 +893,9 @@ function ChargesModal({ ctx, onClose }) {
             personne={p.label}
             scenario={active.name}
             valeur={active.incomes?.[p.id]?.net}
+            tampon={tamponMinDe(active.incomes?.[p.id])}
             onClose={() => setEditingRevenu(null)}
-            onSubmit={(v) => { setIncome(p.id, 'net', v); allumerLigne(`rev-${p.id}`); setEditingRevenu(null); }}
+            onSubmit={(v, t) => { setIncomes(p.id, { net: v, tampon: t }); allumerLigne(`rev-${p.id}`); setEditingRevenu(null); }}
           />
         );
       })()}
@@ -885,7 +903,7 @@ function ChargesModal({ ctx, onClose }) {
       {editingCharge !== null && (() => {
         const isNew = editingCharge === 'new' || editingCharge === 'new-annual';
         return (
-        <Modal title={isNew ? 'Nouvelle charge' : 'Modifier la charge'} icon="receipt" subtitle="Répartition des charges" onClose={() => setEditingCharge(null)}>
+        <Modal title={isNew ? 'Nouvelle charge' : 'Modifier la charge'} icon="receipt" subtitle="Charges" onClose={() => setEditingCharge(null)}>
           <ChargeForm
             initial={isNew ? null : editingCharge}
             defaultPeriod={editingCharge === 'new-annual' ? 'annual' : 'monthly'}

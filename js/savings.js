@@ -145,9 +145,7 @@ function SavingsConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, onCre
             <span className="section-icon savings"><Icon name="piggy" size={14} /></span>
             Mes comptes d'épargne
           </div>
-          {/* Le nombre de livrets, comme « Actifs détenus » : le « + Nouveau » des v1298-v1299 est parti dans « ⋯ › Réglages »
-              (harmonisation du 26/11/2026), au téléphone comme à l'ordinateur. */}
-          <span className="section-aide">{savings.length}</span>
+          {/* Le titre seul (31/12/2026, décision de l'utilisateur) : la liste se compte d'un coup d'œil. L'ajout est dans « ⋯ › Réglages ». */}
         </div>
         <div>
           {tries.map(s => {

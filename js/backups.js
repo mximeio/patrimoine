@@ -193,7 +193,7 @@ async function writeSharedCharges(jointDuFichier, charges, ask, showToast, filet
   if (!ask(CHARGES_CONFIRM(filet))) return false;
   const { id, members, updatedAt, ...jointData } = jointDuFichier;
   await Adapter.updateJoint(jointData);
-  showToast('Répartition des charges remplacée', 'success');
+  showToast('Charges remplacées', 'success');
   return true;
 }
 
