@@ -592,7 +592,7 @@ function ecartScenario(val, ref, sens, bruit = 0) {
 // La comparaison des scénarios, dans sa propre fenêtre (« ⋯ › Comparer les scénarios ») : un tableau par personne, les scénarios en
 // COLONNES et les rubriques en lignes (31/12/2026, idée de l'utilisateur ; avant, les scénarios en lignes, puis un face à face).
 // Les colonnes suivent l'ordre rangé dans « Réglages » ; la référence garde sa place, sa colonne est teintée.
-// Deux parties (31/12/2026) : revenu − charges = reste, puis « Répartition du revenu », rangée PAR COMPTE, qui refait exactement le revenu.
+// Deux parties (31/12/2026) : revenu − charges = reste, puis « Répartition », rangée PAR COMPTE, qui refait exactement le revenu.
 // ⚠️ Ne ranger aucun compte sous « Charges » ou « Reste » : l'utilisateur les additionnait, et ça ne tombait pas juste (charges payées
 // depuis le compte courant, arrondi du livret). `dans` = une part du compte courant, en retrait.
 // Les montants sont exacts tant qu'ils tiennent. On MESURE la place, on ne se fie pas à la largeur de l'écran : s'il en manque,
@@ -641,7 +641,7 @@ function ComparaisonScenarios({ scenarios, baseScenario, people }) {
     { cle: 'net', label: 'Revenu net', sens: 1 },
     { cle: 'charges', label: 'Charges', sens: -1 },
     { cle: 'reste', label: 'Reste', sens: 1 },
-    { cle: 'titre', titre: 'Répartition du revenu' },
+    { cle: 'titre', titre: 'Répartition' },
     { cle: 'compteJoint', label: 'Compte joint', court: 'Cpt joint', sens: -1, point: 'charge-vir-dot' },
     { cle: 'livret', label: 'Livret A', sens: -1, point: 'charge-prov-dot' },
     { cle: 'pea', label: 'PEA', sens: 1 },
@@ -649,6 +649,10 @@ function ComparaisonScenarios({ scenarios, baseScenario, people }) {
     { cle: 'directes', label: 'dont charges', sens: -1, dans: true },
     { cle: 'tampon', label: 'dont tampon', sens: 0, bruit: 5, dans: true },
   ];
+  const ecartDe = (c, p, l) => c.ref ? null : ecartScenario(c.de[p.id][l.cle], base.de[p.id][l.cle], l.sens, l.bruit);
+  // Une ligne sans aucun écart se resserre (`cmp-plat`) ; côte à côte, elle garde la hauteur de sa voisine qui en a un (`cmp-face`).
+  const sansEcart = (p, l) => !colonnes.some(c => ecartDe(c, p, l));
+  const classeLigne = (p, l) => [l.dans && 'cmp-dans', sansEcart(p, l) && 'cmp-plat', sansEcart(p, l) && !people.every(q => sansEcart(q, l)) && 'cmp-face'].filter(Boolean).join(' ');
 
   return (
     <div className={`cmp-tous${scenarios.length <= 3 ? ' cmp-tous--duo' : ''}`} style={{ '--n': scenarios.length }} ref={racine}>
@@ -668,7 +672,7 @@ function ComparaisonScenarios({ scenarios, baseScenario, people }) {
                   {colonnes.map(c => <td key={c.s.id} className={c.ref ? 'cmp-ref' : ''} />)}
                 </tr>
               ) : (
-                <tr key={l.cle} className={l.dans ? 'cmp-dans' : ''}>
+                <tr key={l.cle} className={classeLigne(p, l)}>
                   <th scope="row" aria-label={l.label}>
                     {l.court ? <><span className="cmp-long">{l.label}</span><span className="cmp-court">{l.court}</span></> : l.label}
                     {l.point && <span className={l.point} />}
@@ -678,7 +682,7 @@ function ComparaisonScenarios({ scenarios, baseScenario, people }) {
                     return (
                       <td key={c.s.id} className={c.ref ? 'num cmp-ref' : 'num'}>
                         <span className="cmp-val">{deux(fmt(n), fmtNoDec(n))} <span className="cur">€</span></span>
-                        {!c.ref && ecart(ecartScenario(n, base.de[p.id][l.cle], l.sens, l.bruit))}
+                        {ecart(ecartDe(c, p, l))}
                       </td>
                     );
                   })}

@@ -645,6 +645,7 @@ input[type="month"] {
 .cmp-tab { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .cmp-tab th, .cmp-tab td { box-sizing: border-box; padding: 6px 6px 5px 4px; text-align: right; white-space: nowrap; font-weight: 500; line-height: 20px; vertical-align: top; border-bottom: 1px solid var(--border); }
 .cmp-tab tbody > tr > * { height: 49px; }
+.cmp-tab tbody > .cmp-plat > * { height: 36px; padding-top: 8px; padding-bottom: 7px; } /* aucun écart sur la ligne */
 .cmp-tab th:last-child:not(.cmp-ref), .cmp-tab td:last-child:not(.cmp-ref) { padding-right: 0; }
 .cmp-tab thead th { height: var(--ligne-moyen); padding-top: 0; padding-bottom: 0; font-size: 12px; line-height: 1.25; vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
 .cmp-tab th:first-child { position: sticky; left: 0; z-index: 1; width: 132px; padding-left: 0; padding-right: 0; text-align: left; font-weight: 400; background: var(--surface); }
@@ -673,6 +674,7 @@ input[type="month"] {
 .cmp-serre .cmp-pers { gap: 6px; font-size: 13px; }
 @media (min-width: 641px) {
   .cmp-tous--duo:not(.cmp-pile) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; }
+  .cmp-tous--duo:not(.cmp-pile) .cmp-tab tbody > .cmp-face > * { height: 49px; padding-top: 6px; padding-bottom: 5px; }
 }
 
 /* Mode de répartition : liste déroulante neutre pour tous les modes
