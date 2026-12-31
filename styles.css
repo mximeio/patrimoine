@@ -641,12 +641,18 @@ input[type="month"] {
    Exact ou arrondi : décidé sur la place MESURÉE (`cmp-rond`, `cmp-serre`, posées par ComparaisonScenarios). */
 .cmp-tous { display: grid; gap: 18px; }
 .cmp-scroll { min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.cmp-tab { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+/* `separate` et non `collapse` : sur iPhone, le fond de la colonne figée mangeait la moitié des traits partagés (31/12/2026). */
+.cmp-tab { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .cmp-tab th, .cmp-tab td { box-sizing: border-box; padding: 6px 6px 5px 4px; text-align: right; white-space: nowrap; font-weight: 500; line-height: 20px; vertical-align: top; border-bottom: 1px solid var(--border); }
 .cmp-tab tbody > tr > * { height: 49px; }
 .cmp-tab th:last-child:not(.cmp-ref), .cmp-tab td:last-child:not(.cmp-ref) { padding-right: 0; }
 .cmp-tab thead th { height: var(--ligne-moyen); padding-top: 0; padding-bottom: 0; font-size: 12px; line-height: 1.25; vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
 .cmp-tab th:first-child { position: sticky; left: 0; z-index: 1; width: 132px; padding-left: 0; padding-right: 0; text-align: left; font-weight: 400; background: var(--surface); }
+.cmp-tab .cmp-titre > * { height: 44px; padding-bottom: 7px; font-size: 13px; font-weight: 600; vertical-align: bottom; }
+.cmp-tab .cmp-titre th:first-child { font-weight: 600; }
+/* Le compte courant et ses deux parts : un seul bloc, sans trait entre les trois. */
+.cmp-tab tr:has(+ .cmp-dans) > * { border-bottom-color: transparent; }
+.cmp-tab .cmp-dans th:first-child { padding-left: 14px; }
 .cmp-tab .cmp-ref { background: var(--accent-light); }
 .cmp-tab thead .cmp-ref { color: var(--accent); border-radius: var(--r-touche) var(--r-touche) 0 0; }
 .cmp-pers { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; overflow-wrap: break-word; }
@@ -663,6 +669,7 @@ input[type="month"] {
 .cmp-rond .cmp-tab th:first-child { width: 112px; }
 .cmp-serre .cmp-tab { min-width: calc(92px + 58px * var(--n)); }
 .cmp-serre .cmp-tab th:first-child { width: 92px; }
+.cmp-serre .cmp-tab .cmp-dans th:first-child { padding-left: 8px; }
 .cmp-serre .cmp-pers { gap: 6px; font-size: 13px; }
 @media (min-width: 641px) {
   .cmp-tous--duo:not(.cmp-pile) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; }
@@ -759,26 +766,37 @@ input[type="month"] {
 .ch-carte + .ch-carte { margin-top: 16px; }
 .ch-carte-tete { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .ch-carte-tete b { font-size: 14px; font-weight: 600; }
-/* Charges, un bloc par personne (31/12/2026) : tête au palier moyen (pastille de 34, écart de 12, crayon rond au bord), trois cases
-   égales dessous. Le point d'une charge est repris sur la case où elle est comptée. */
+/* Charges, un bloc par personne (31/12/2026) : tête au palier moyen (pastille de 34, écart de 12, crayon rond au bord), puis les
+   comptes : trois cases égales et le compte courant, plus large, avec ses deux parts (dessous, tant que la place manque). Le point d'une charge est repris sur la case où elle est comptée. */
 .ch-pers { padding-bottom: 14px; }
 .ch-pers + .ch-pers { margin-top: 4px; }
 .ch-pers > .ch-carte-tete { gap: 12px; min-height: var(--ligne-moyen); }
 .ch-pers .ch-nom { flex: 1 1 0; }
-.ch-pers .ch-nom small { font-variant-numeric: tabular-nums; white-space: normal; } /* jamais coupée : le tampon passe dessous s'il manque de place */
-.ch-pers .ch-nom small > span { white-space: nowrap; }
-.ch-pers .ch-nom small i { font-style: normal; }
-.ch-pers .ch-tampon-bas { color: var(--warning-fonce); font-weight: 500; }
-.ch-pers .ch-manque { color: var(--danger-fonce); font-weight: 500; }
-.ch-pers .ind-fen-cel small > span { width: 6px; height: 6px; margin-left: 5px; vertical-align: 1px; }
-@media (max-width: 400px) {
-  .ch-pers .ind-fen { grid-auto-flow: row; grid-template-columns: 1.25fr 1fr 1fr; } /* « Compte joint » entier, de 393 à 320 px */
+.ch-pers .ch-nom small { font-variant-numeric: tabular-nums; }
+.ch-pers .ind-fen-cel i { font-size: 12px; font-style: normal; font-weight: 500; } /* tampon pas atteint : « 195.34 € sur 300 € » */
+.ch-pers .ch-tampon-bas { color: var(--warning-fonce); }
+.ch-pers .ch-manque { color: var(--danger-fonce); }
+.ch-pers .ind-fen-cel :is(.charge-vir-dot, .charge-prov-dot) { width: 6px; height: 6px; margin-left: 5px; vertical-align: 1px; }
+.ch-pers .ch-comptes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 3.3fr); }
+.ch-courant { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+.ch-courant > div { min-width: 0; }
+.ch-courant .ch-part b { font-weight: 500; }
+.ch-court { display: none; }
+@media (max-width: 860px) {
+  .ch-pers .ch-comptes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ch-courant { grid-column: 1 / -1; gap: 0 28px; }
+}
+@media (max-width: 480px) { .ch-courant i { display: block; } }
+@media (max-width: 420px) { .ch-courant { gap: 0 12px; grid-template-columns: 1.15fr 1fr 1fr; } }
+@media (max-width: 380px) {
+  .ch-courant { gap: 0 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ch-long { display: none; }
+  .ch-court { display: inline; }
 }
 @media (max-width: 360px) {
-  .ch-pers .ch-nom small { display: grid; } .ch-pers .ch-nom small i { display: none; } /* revenu, puis tampon dessous */
   .ch-pers > .ch-carte-tete { padding-bottom: 4px; }
   .ch-pers .ind-fen { gap: 6px; }
-  .ch-pers .ind-fen-cel small > span { margin-left: 3px; width: 5px; height: 5px; }
+  .ch-pers .ind-fen-cel :is(.charge-vir-dot, .charge-prov-dot) { margin-left: 3px; width: 5px; height: 5px; }
 }
 .charge-badge { width: 24px; height: 24px; font-size: 11px; }
 
