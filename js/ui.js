@@ -100,7 +100,7 @@ function suivreZoneVisible(el, auChangement) {
   return () => { vv.removeEventListener('resize', caler); vv.removeEventListener('scroll', caler); };
 }
 
-function Modal({ title, onClose, children, size = 'md', noDirtyGuard = false, dirty, footer, icon, subtitle, tone, pleine = false, liste = false, vue }) {
+function Modal({ title, onClose, children, size = 'md', noDirtyGuard = false, dirty, footer, icon, subtitle, tone, pleine = false, liste = false, vue, actions = null }) {
   // Confirmation avant fermeture si le contenu a été modifié sans enregistrer.
   // dirtyRef passe à true au 1er input/change ; on ne confirme QUE si la modale
   // contient un <form> (les listes, la lecture seule « Toutes les opérations »,
@@ -464,6 +464,8 @@ function Modal({ title, onClose, children, size = 'md', noDirtyGuard = false, di
             <h3 className="modal-title">{title}</h3>
             {subtitle && <small className="modal-sous">{subtitle}</small>}
           </div>
+          {/* `actions` : un « ⋯ » à côté de la croix, réservé à une fenêtre qui se comporte comme une page (« Charges », 31/12/2026). */}
+          {actions && <div className="modal-actions">{actions}</div>}
           <button className="btn-icon modal-x" onClick={attemptClose} aria-label="Fermer">✕</button>
         </div>
         <div
@@ -1315,20 +1317,35 @@ function PastilleEntite({ module, nom }) {
 // `elements` = [{ id, nom, sous, locate }] (`locate` : la clé d'allumage) ; le crayon appelle `onModifier(id)`.
 // ⚠️ Le bouton d'ajout se pose SUR LA MARGE de la fenêtre, sans pied de liste (`.section-footer`, celui des pages) : la v1316 le
 // mettait à 14 px de plus à gauche et 12 en bas, relevé par l'utilisateur le 26/11/2026.
-function ListeReglages({ module, elements, onModifier, libelleAjout, onAjouter, vide }) {
+// `onDeplacer(drop)` (31/12/2026, les scénarios des charges) : une poignée à gauche, et la ligne se glisse comme une charge. Absent, ou
+// une seule ligne : pas de poignée.
+function LigneReglage({ e, module, onModifier, poignee, cible }) {
+  return (
+    <div ref={cible} className={`support-row${poignee ? ' ligne-glisse' : ''}`} data-locate={e.locate}>
+      {poignee && <span ref={poignee} className="ch-grip" title="Glisser pour réorganiser"><Icon name="poignee" size={14} /></span>}
+      <PastilleEntite module={module} nom={e.nom} />
+      <div className="support-main">
+        <div className="support-name">{e.nom}</div>
+        <div className="support-sub">{e.sous}</div>
+      </div>
+      <button type="button" className="tx-edit" onClick={() => onModifier(e.id)} title="Modifier" aria-label={`Modifier ${e.nom}`}><Icon name="pencil" size={13} /></button>
+    </div>
+  );
+}
+function LigneReglageGlissable({ index, onDeplacer, ...reste }) {
+  const ici = { scope: `reglages-${reste.module}`, list: 'reglages', index, item: reste.e };
+  const poignee = useDragHandle(ici);
+  const cible = useDropTarget({ ...ici, noNest: true }, onDeplacer);
+  return <LigneReglage {...reste} poignee={poignee} cible={cible} />;
+}
+function ListeReglages({ module, elements, onModifier, libelleAjout, onAjouter, vide, onDeplacer }) {
+  const glisse = !!onDeplacer && elements.length > 1;
   return (
     <>
       <div>
-        {elements.map((e) => (
-          <div key={e.id} className="support-row" data-locate={e.locate}>
-            <PastilleEntite module={module} nom={e.nom} />
-            <div className="support-main">
-              <div className="support-name">{e.nom}</div>
-              <div className="support-sub">{e.sous}</div>
-            </div>
-            <button type="button" className="tx-edit" onClick={() => onModifier(e.id)} title="Modifier" aria-label={`Modifier ${e.nom}`}><Icon name="pencil" size={13} /></button>
-          </div>
-        ))}
+        {elements.map((e, index) => (glisse
+          ? <LigneReglageGlissable key={e.id} e={e} index={index} module={module} onModifier={onModifier} onDeplacer={onDeplacer} />
+          : <LigneReglage key={e.id} e={e} module={module} onModifier={onModifier} />))}
         {elements.length === 0 && vide}
       </div>
       {/* L'ajout EST l'action principale de ces fenêtres (pas d'« Enregistrer ») : le bouton PLEIN « + Nouveau … » à la couleur de

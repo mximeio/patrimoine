@@ -33,7 +33,7 @@
 //      cible à chaque frame.
 // ============================================================
 
-const DND_ROW_SELECTOR = '.tx-row, .composite-comp-row, .recurring-row, .charge-row, .ch-ligne'; // .ch-ligne : charges, version 2 (15/11/2026)
+const DND_ROW_SELECTOR = '.tx-row, .composite-comp-row, .recurring-row, .charge-row, .ch-ligne, .ligne-glisse'; // .ch-ligne : charges, version 2 (15/11/2026)
 // Le contexte du clone flottant (18/11/2026) : des COQUILLES des ancêtres de la ligne — mêmes balise, classes et style en ligne
 // (donc `--amt-w`), sans enfants ni id, en `display: contents` (aucune boîte : le clone reste en `position: fixed` sur l'écran) —,
 // jusqu'à la racine de la liste. Pour une composante, la coquille de sa ligne parente, cachée, précède `.composite-comps` :

@@ -469,30 +469,36 @@ function ChargeForm({ initial, people, nets, onSubmit, onDelete, defaultPeriod =
 // ============================================================
 // Fenêtre « Scénario » (version 2, 15/11/2026) : le nom, l'interrupteur « Scénario de référence » et la suppression, comme
 // les Réglages d'une enveloppe. Le scénario de référence ne se retire pas d'ici (il en faut toujours un) : on en choisit un
-// autre.
-function ScenarioForm({ nom, estReference, peutSupprimer, onClose, onSubmit, onDelete, refuserReference }) {
+// autre. `copieDe` = création : le nouveau scénario reprend les charges et les revenus du scénario affiché.
+function ScenarioForm({ copieDe, showToast, nom, estReference, peutSupprimer, onClose, onSubmit, onDelete, refuserReference }) {
   const [valeur, setValeur] = useState(nom || '');
   const [reference, setReference] = useState(!!estReference);
   return (
-    <Modal title="Scénario" icon="receipt" subtitle="Charges" onClose={onClose} dirty={valeur !== (nom || '') || reference !== !!estReference}>
-      <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit(valeur.trim() || 'Sans nom', reference); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <Modal title={copieDe ? 'Nouveau scénario' : 'Scénario'} icon="receipt" subtitle={copieDe ? `Copie de ${copieDe}` : 'Charges'} onClose={onClose} dirty={valeur !== (nom || '') || reference !== !!estReference}>
+      <form noValidate onSubmit={(e) => {
+        e.preventDefault();
+        if (copieDe && !valeur.trim()) { refuser(showToast, REFUS.nomObligatoire); return; }
+        onSubmit(valeur.trim() || 'Sans nom', reference);
+      }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <label className="label">Nom du scénario</label>
           <input type="text" className="input" value={valeur} onChange={(e) => setValeur(e.target.value)} placeholder="ex: Paris, Rennes…" />
         </div>
-        <div className="settings-groupe">
-          <ModuleToggleRow
-            label="Scénario de référence"
-            hint="Base de la comparaison (★)"
-            enabled={reference}
-            onChange={(v) => { if (!v && estReference) { refuserReference(); return; } setReference(v); }}
-          />
-        </div>
+        {!copieDe && (
+          <div className="settings-groupe">
+            <ModuleToggleRow
+              label="Scénario de référence"
+              hint="Base de la comparaison (★)"
+              enabled={reference}
+              onChange={(v) => { if (!v && estReference) { refuserReference(); return; } setReference(v); }}
+            />
+          </div>
+        )}
         {/* La corbeille à droite d'« Enregistrer », comme une charge ou un actif physique (26/11/2026, décision de
             l'utilisateur) : l'encadré rouge « Supprimer ce scénario » est retiré. Sa phrase (« Ses charges et ses revenus seront
             supprimés ») vit dans la confirmation. */}
         <div className="form-actions">
-          <button type="submit" className="btn btn-accent btn-lg">Enregistrer</button>
+          <button type="submit" className="btn btn-accent btn-lg">{copieDe ? 'Créer' : 'Enregistrer'}</button>
           {peutSupprimer && (
             <button type="button" className="btn-delete-line" onClick={onDelete}><Icon name="trash" size={14} /> Supprimer</button>
           )}
@@ -520,6 +526,143 @@ function RevenuForm({ personne, scenario, valeur, tampon, onClose, onSubmit }) {
         <button type="submit" className="btn btn-accent btn-lg">Enregistrer</button>
       </form>
     </Modal>
+  );
+}
+
+// Le scénario affiché : des onglets, au style des étapes de « Calculer un versement » (31/12/2026, choix de l'utilisateur, qui en
+// aura 2 ou 3). Les noms sont les siens, donc de longueur libre : quand ils ne tiennent pas, la ligne glisse sur le côté, un
+// fondu dit de quel côté il en reste, et l'onglet choisi est amené au milieu.
+// ⚠️ `scrollTo` sur la ligne, jamais `scrollIntoView` : il ferait aussi défiler la fenêtre.
+function OngletsScenarios({ scenarios, baseId, actifId, onChoisir }) {
+  const ligne = useRef(null);
+  const noms = scenarios.map(s => s.name).join('|');
+  const marquer = () => {
+    const el = ligne.current;
+    if (!el) return;
+    el.classList.toggle('reste-g', el.scrollLeft > 1);
+    el.classList.toggle('reste-d', el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  };
+  useLayoutEffect(() => {
+    const caler = () => {
+      const el = ligne.current;
+      const actif = el && el.querySelector('.cp-seg-item--actif');
+      if (!actif) return;
+      const e = el.getBoundingClientRect(), a = actif.getBoundingClientRect();
+      el.scrollLeft += (a.left + a.width / 2) - (e.left + e.width / 2);
+      marquer();
+    };
+    caler();
+    window.addEventListener('resize', caler);
+    let vivant = true;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (vivant) caler(); });
+    return () => { vivant = false; window.removeEventListener('resize', caler); };
+  }, [noms, baseId, actifId]);
+  return (
+    <div className="cp-seg ch-scenarios" role="group" aria-label="Scénario affiché" ref={ligne} onScroll={marquer}>
+      {scenarios.map(s => (
+        <button key={s.id} type="button" className={`cp-seg-item${s.id === actifId ? ' cp-seg-item--actif' : ''}`} aria-pressed={s.id === actifId}
+          onClick={() => onChoisir(s.id)}>{s.name || '(sans nom)'}{s.id === baseId ? '\u00a0★' : ''}</button>
+      ))}
+    </div>
+  );
+}
+
+// La comparaison des scénarios, dans sa propre fenêtre depuis le 31/12/2026 (« ⋯ › Comparer les scénarios ») : un tableau par
+// personne, scénarios en lignes.
+// « Compte joint » s'abrège en « Cpt joint » quand la PLACE manque (demande de l'utilisateur), pas sous une largeur d'écran : un
+// nom de scénario long déborde aussi sur un grand téléphone. On mesure avec le libellé entier, et les deux personnes s'abrègent
+// ensemble. S'il manque encore de la place, les noms passent à la ligne, puis le tableau défile sur le côté.
+function ComparaisonScenarios({ scenarios, baseScenario, people }) {
+  const racine = useRef(null);
+  const noms = scenarios.map(s => s.name).join('|');
+  useLayoutEffect(() => {
+    const el = racine.current;
+    if (!el) return undefined;
+    const caler = () => {
+      el.classList.remove('cmp-serre');
+      const deborde = [...el.querySelectorAll('.cmpp-scroll')].some(x => x.scrollWidth > x.clientWidth);
+      el.classList.toggle('cmp-serre', deborde);
+    };
+    caler();
+    window.addEventListener('resize', caler);
+    let vivant = true;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (vivant) caler(); });
+    return () => { vivant = false; window.removeEventListener('resize', caler); };
+  }, [noms]);
+  const scMetrics = (s) => {
+    const ss = scenarioSummary(s, people);
+    const netTotal = people.reduce((t, p) => t + (ss.nets[p.id] || 0), 0);
+    const chargesTotal = (s.charges || []).reduce((t, c) => t + chargeTotalOf(c), 0);
+    return { ss, netTotal, chargesTotal };
+  };
+  const cmpList = scenarios.map(s => ({ s, m: scMetrics(s) }));
+  const baseM = (cmpList.find(x => x.s.id === baseScenario.id) || cmpList[0]).m;
+  // dir : 'more-good' (plus = favorable), 'more-bad' (plus = défavorable), 'neutral'
+  // Valeur en double rendu : exact (paysage/desktop) + arrondi (portrait mobile),
+  // bascule via media-query CSS (.cmpd-exact / .cmpd-round).
+  const cmpEur = (n) => (
+    <span className="v">
+      <span className="cmpd-exact">{fmt(n)} <span className="cur">€</span></span>
+      <span className="cmpd-round">{fmtNoDec(n)} <span className="cur">€</span></span>
+    </span>
+  );
+  const cmpDelta = (val, baseVal, dir) => {
+    if (val == null || baseVal == null || baseVal === 0) return <span className="cmp-delta neu">—</span>;
+    const d = (val - baseVal) / baseVal;
+    if (Math.abs(d) < 0.0005) return <span className="cmp-delta neu">=</span>;
+    const cls = dir === 'neutral' ? 'neu' : (((d > 0) === (dir === 'more-good')) ? 'up' : 'down');
+    return (
+      <span className={`cmp-delta ${cls}`}>
+        <span className="cmpd-exact">{fmtPct(d * 100)}</span>
+        <span className="cmpd-round">{fmtPct(d * 100, { dec: 0 })}</span>
+      </span>
+    );
+  };
+  // Postes comparés (colonnes du tableau D1).
+  const cmpRows = [
+    { label: 'Revenu net', key: 'nets', dir: 'more-good' },
+    { label: 'Charges', key: 'aPayer', dir: 'more-bad' },
+    { label: 'Il reste', key: 'restant', dir: 'more-good' },
+    { label: 'Compte joint', court: 'Cpt joint', key: 'virement', dir: 'neutral' },
+  ];
+
+  return (
+    <div className="cmp-d1" ref={racine}>
+      {people.map((p, i) => (
+        <div key={p.id} className="ch-carte cmpp">
+          <div className="ch-carte-tete">
+            <span className="ch-av ch-av--petit" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span>
+            <b>{p.label}</b>
+          </div>
+          <div className="cmpp-scroll">
+            <table className="cmpp-tab">
+              <thead>
+                <tr>
+                  <th className="cmpp-sc">Scénario</th>
+                  {cmpRows.map(r => <th key={r.key} title={r.label} aria-label={r.label}>{r.court ? <><span className="cmp-long">{r.label}</span><span className="cmp-court">{r.court}</span></> : r.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {cmpList.map(({ s, m }) => {
+                  const isBase = s.id === baseScenario.id;
+                  return (
+                    <tr key={s.id} className={isBase ? 'ref' : ''}>
+                      <td className="cmpp-sc">{s.name || '(sans nom)'}{isBase && <span className="cmp-star">{'\u00a0'}★</span>}</td>
+                      {cmpRows.map(r => (
+                        <td key={r.key} className="num">
+                          {cmpEur(m.ss[r.key][p.id])}
+                          {!isBase && cmpDelta(m.ss[r.key][p.id], baseM.ss[r.key][p.id], r.dir)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -611,279 +754,194 @@ function ChargesModal({ ctx, onClose }) {
   const setPersonLabel = (personId, label) =>
     setData(d => ({ ...d, people: d.people.map(p => p.id === personId ? { ...p, label } : p) }));
 
-  const addScenario = () => {
+  // Un nouveau scénario copie celui qui est affiché, puis devient l'affiché.
+  const addScenario = (name) => {
     const id = uid();
     const copy = {
       id,
-      name: 'Nouveau scénario',
+      name,
       incomes: JSON.parse(JSON.stringify(active.incomes || {})),
       charges: (active.charges || []).map(c => ({ ...c, id: uid(), split: JSON.parse(JSON.stringify(c.split || { mode: 'half' })) })),
     };
     setData(d => ({ ...d, scenarios: [...d.scenarios, copy] }));
     setActiveId(id);
+    allumerLigne(`sc-reg-${id}`);
   };
-  const renameScenario = (name) => patchActive({ name });
-  const deleteScenario = () => {
-    if (data.scenarios.length <= 1) return;
+  // L'ordre des scénarios est celui des onglets et de « Comparer ». La référence suit son scénario : elle est tenue par son id.
+  const deplacerScenario = (drop) => setData(d => ({ ...d, scenarios: performDrop(d.scenarios, drop.source, drop) }));
+  // `true` si le scénario est supprimé. Le scénario affiché ne change que si c'est lui qu'on supprime.
+  const deleteScenario = (sc) => {
+    if (data.scenarios.length <= 1) return false;
     // La phrase de l'ancien encadré rouge passe dans la confirmation (26/11/2026) : la fenêtre n'a plus que la corbeille.
-    if (!confirm(`Supprimer le scénario "${active.name}" ?\n\nSes charges et ses revenus seront supprimés.`)) return;
-    const fallback = data.scenarios.find(s => s.id !== active.id);
-    setData(d => {
-      const scenarios = d.scenarios.filter(s => s.id !== active.id);
-      const baselineScenarioId = d.baselineScenarioId === active.id ? scenarios[0].id : d.baselineScenarioId;
-      return { ...d, scenarios, baselineScenarioId };
-    });
-    setActiveId(fallback.id);
+    if (!confirm(`Supprimer le scénario "${sc.name}" ?\n\nSes charges et ses revenus seront supprimés.`)) return false;
+    const restants = data.scenarios.filter(s => s.id !== sc.id);
+    const reference = data.baselineScenarioId === sc.id ? restants[0].id : data.baselineScenarioId;
+    setData(d => ({ ...d, scenarios: d.scenarios.filter(s => s.id !== sc.id), baselineScenarioId: reference }));
+    if (active.id === sc.id) setActiveId(reference);
+    return true;
   };
 
   const baseScenario = data.scenarios.find(s => s.id === data.baselineScenarioId) || data.scenarios[0];
-  const baseSum = scenarioSummary(baseScenario, people);
   const sum = scenarioSummary(active, people);
-  const isBaseline = active.id === baseScenario.id;
 
   // Champ montant (réutilise le composant stable défini au niveau module)
   const Num = ChargesAmount;
 
-  // Vue active : 'scenario' (édition d'un scénario) ou 'compare' (comparaison).
-  const [view, setView] = useState('scenario');
-
-  // Segmented des scénarios : pastille foncée glissante (même mécanique que
-  // la nav desktop — hook useSlideIndicator défini dans app.js, disponible
-  // au moment du rendu). En vue 'compare', aucun segment actif → la
-  // pastille se replie (width 0), c'est le bouton « Comparer » épinglé qui
-  // porte l'état foncé.
-  const railRef = useRef(null);
-  const railIndRef = useRef(null);
-  // Mode compositeur (v506) : cf. AppBar — translateX via --tx.
-  // Les LIBELLÉS entrent dans les deps, exactement comme la nav desktop depuis
-  // la v569 — et pour la même raison. Les deps précédentes (`activeId`, `view`,
-  // `scenarios.length`) ne bougeaient pas quand seul le TEXTE d'un onglet
-  // changeait : renommer le scénario actif, ou déplacer l'étoile de référence,
-  // redimensionnait l'onglet sans rejouer la mesure. La pastille gardait alors
-  // sa largeur précédente — elle débordait sur l'onglet voisin (texte sombre sur
-  // fond foncé, illisible) ou laissait dépasser l'onglet actif (texte blanc sur
-  // fond clair, invisible). Mesuré : « P » → onglet 70 px, pastille restée à 93.
-  // ⚠️ La chaîne doit refléter le libellé RENDU, étoile comprise : le « ★ » vaut
-  // 15 px de large et se déplace d'un onglet à l'autre sans changer aucun nom.
-  const railLabels = data.scenarios
-    .map(s => (s.name || '(sans nom)') + (s.id === baseScenario.id ? ' ★' : ''))
-    .join('|');
-  useSlideIndicator(railRef, railIndRef, '.seg-tab-active', [activeId, view, railLabels], view, true);
-  // « COMPARER » N'EST PAS UN ONGLET DU RAIL (15/11/2026, relevé de l'utilisateur) : la pastille se rétractait vers sa gauche
-  // pendant que « Comparer » fonçait, et l'œil y voyait une couleur glisser du scénario jusqu'au bouton. `view` est passé en
-  // `followKey` : à chaque bascule scénario ↔ comparaison, useSlideIndicator colle la pastille SANS transition (son suivi
-  // image par image) — effacée d'un coup vers « Comparer », posée sans grandir au retour. Entre deux scénarios, `view` ne
-  // change pas : elle glisse toujours. ⚠️ Une coupure de transition posée HORS du hook est annulée par son nettoyage (piège
-  // noté dans useSlideIndicator, app.js) — d'où ce paramètre. La classe `.en-comparaison` masque la pastille dès le rendu.
   // null = fermé, 'new' = création, objet charge = édition
   const [editingCharge, setEditingCharge] = useState(null);
-  const [editingScenario, setEditingScenario] = useState(false); // fenêtre « Scénario » (nom, référence, suppression)
+  const [fenetre, setFenetre] = useState(null); // les fenêtres du « ⋯ » : 'comparer' ou 'reglages'
+  const [editingScenario, setEditingScenario] = useState(null); // fenêtre « Scénario » : 'new' ou l'id du scénario
   const [editingRevenu, setEditingRevenu] = useState(null); // id de la personne dont on modifie le revenu et le tampon
   const showToastCharges = ctx.showToast;
 
-  // ---- Comparaison ----
-  const scMetrics = (s) => {
-    const ss = scenarioSummary(s, people);
-    const netTotal = people.reduce((t, p) => t + (ss.nets[p.id] || 0), 0);
-    const chargesTotal = (s.charges || []).reduce((t, c) => t + chargeTotalOf(c), 0);
-    return { ss, netTotal, chargesTotal };
-  };
-  const cmpList = data.scenarios.map(s => ({ s, m: scMetrics(s) }));
-  const baseM = (cmpList.find(x => x.s.id === baseScenario.id) || cmpList[0]).m;
-  // dir : 'more-good' (plus = favorable), 'more-bad' (plus = défavorable), 'neutral'
-  // Valeur en double rendu : exact (paysage/desktop) + arrondi (portrait mobile),
-  // bascule via media-query CSS (.cmpd-exact / .cmpd-round).
-  const cmpEur = (n) => (
-    <span className="v">
-      <span className="cmpd-exact">{fmt(n)} <span className="cur">€</span></span>
-      <span className="cmpd-round">{fmtNoDec(n)} <span className="cur">€</span></span>
-    </span>
-  );
-  const cmpDelta = (val, baseVal, dir) => {
-    if (val == null || baseVal == null || baseVal === 0) return <span className="cmp-delta neu">—</span>;
-    const d = (val - baseVal) / baseVal;
-    if (Math.abs(d) < 0.0005) return <span className="cmp-delta neu">=</span>;
-    const cls = dir === 'neutral' ? 'neu' : (((d > 0) === (dir === 'more-good')) ? 'up' : 'down');
-    return (
-      <span className={`cmp-delta ${cls}`}>
-        <span className="cmpd-exact">{fmtPct(d * 100)}</span>
-        <span className="cmpd-round">{fmtPct(d * 100, { dec: 0 })}</span>
-      </span>
-    );
-  };
-  // Postes comparés (colonnes du tableau D1).
-  const cmpRows = [
-    { label: 'Revenu net', key: 'nets', dir: 'more-good' },
-    { label: 'Charges', key: 'aPayer', dir: 'more-bad' },
-    { label: 'Il reste', key: 'restant', dir: 'more-good' },
-    { label: 'Compte joint', court: 'Cpt joint', key: 'virement', dir: 'neutral' },
-  ];
-
   return (
-    <Modal liste title="Charges" icon="receipt" subtitle="Compte partagé" size="xl" onClose={onClose}>
-      {/* Barre d'onglets : rail segmented des scénarios (défilant, pastille
-          glissante) + « + » (action, hors rail) + « Comparer » épinglé à
-          droite — TOUJOURS visible, icône + texte, même sur mobile. */}
-      <div className="charges-tabbar">
-        <div className="seg-bar" style={{ flex: 1, minWidth: 0 }}>
-          <div className={`seg-rail${view === 'compare' ? ' en-comparaison' : ''}`} ref={railRef}>
-            <div className="seg-indicator" ref={railIndRef} />
-            {data.scenarios.map(s => (
-              <button
-                key={s.id}
-                className={`seg-tab${view === 'scenario' && s.id === active.id ? ' seg-tab-active' : ''}`}
-                onClick={(e) => {
-                  setActiveId(s.id); setView('scenario');
-                  // Recentre le scénario cliqué si le rail défile : tous les
-                  // scénarios restent accessibles et visibles après sélection.
-                  try { e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch (err) {}
-                }}
-              >
-                <span>{s.name || '(sans nom)'}{s.id === baseScenario.id ? ' ★' : ''}</span>
-              </button>
-            ))}
-          </div>
-          <button className="seg-add" onClick={() => { if (confirm('Créer un nouveau scénario (copie du scénario courant) ?')) { addScenario(); setView('scenario'); } }} title="Ajouter un scénario" aria-label="Ajouter un scénario">+</button>
+    <Modal liste title="Charges" icon="receipt" subtitle="Compte partagé" size="xl" onClose={onClose}
+      actions={
+        <Dropdown trigger={<button type="button" className="btn-icon modal-x" aria-label="Actions">⋯</button>}>
           {data.scenarios.length > 1 && (
-            <button className={`seg-solo${view === 'compare' ? ' on' : ''}`} onClick={() => setView('compare')} aria-label="Comparer" title="Comparer">
-              <span>Comparer</span>
+            <button type="button" className="dropdown-item" onClick={() => setFenetre('comparer')}>
+              <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="arrowLeftRight" size={14} /></span>
+              Comparer les scénarios
             </button>
           )}
-          {/* « ⋯ » : les réglages du scénario affiché (nom, référence, suppression), dans leur fenêtre — comme les
-              Réglages d'une enveloppe ou d'un livret (version 2, 15/11/2026). */}
-          {view === 'scenario' && (
-            <button type="button" className="seg-solo seg-kebab" onClick={() => setEditingScenario(true)} aria-label="Réglages du scénario" title="Réglages du scénario">⋯</button>
-          )}
-        </div>
-      </div>
-
-      {view === 'scenario' ? (
-        <>
-          {/* SYNTHÈSE EN TÊTE (31/12/2026, choix de l'utilisateur sur maquette) : un bloc par personne — son revenu et son tampon
-              en gris, le crayon qui les modifie, puis les trois DESTINATIONS du mois. Elle remplace la section « Revenus nets »,
-              les lignes de la synthèse et la légende des points (chaque point est posé sur sa case). « Il reste » n'y est plus :
-              c'était le PEA + le tampon, à l'arrondi du livret près ; la vue « Comparer » le donne toujours. */}
-          <h3 className="settings-group-title">Synthèse — {active.name}<AideChamp>Où va l'argent chaque mois. Le Livret A met de côté les charges annuelles, arrondi aux 5 € supérieurs. Le PEA reçoit le reste, arrondi aux 5 € inférieurs, une fois le tampon gardé sur le compte courant.</AideChamp></h3>
-          {people.map((p, i) => {
-            const tamponMin = tamponMinDe(active.incomes?.[p.id]);
-            const { compteJoint, livret, pea, tampon } = syntheseDe(sum, p.id, tamponMin);
-            return (
-              <div key={p.id} className="ch-carte ch-pers">
-                <div className="ch-carte-tete" data-locate={`rev-${p.id}`}>
-                  <span className="ch-av" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span>
-                  <span className="ch-nom">
-                    <b>{p.label}</b>
-                    <small>
-                      <span>Revenu {eurCourt(sum.nets[p.id])}</span><i> · </i>
-                      {tampon < 0
-                        ? <span className="ch-manque">il manque {eur(-tampon)}</span>
-                        : tampon < tamponMin
-                          ? <span className="ch-tampon-bas">tampon {eur(tampon)} sur {eurCourt(tamponMin)}</span>
-                          : <span>tampon {eur(tampon)}</span>}
-                    </small>
-                  </span>
-                  <button className="tx-edit" onClick={() => setEditingRevenu(p.id)} title="Modifier le revenu et le tampon" aria-label={`Modifier le revenu et le tampon de ${p.label}`}><Icon name="pencil" size={13} /></button>
-                </div>
-                <IndicateursFenetre cellules={[
-                  { label: <>Compte joint<span className="charge-vir-dot" /></>, value: eur(compteJoint) },
-                  { label: <>Livret A<span className="charge-prov-dot" /></>, value: eurCourt(livret) },
-                  { label: 'PEA', value: eurCourt(pea) },
-                ]} />
-              </div>
-            );
-          })}
-
-          {/* Charges — deux listes (mensuelles / annuelles), édition via sous-modale.
-              On garde l'index d'origine dans active.charges pour le glisser-déposer. */}
-          {(() => {
-            const indexed = (active.charges || []).map((c, index) => ({ c, index }));
-            const monthly = indexed.filter(x => x.c.period !== 'annual');
-            const annual = indexed.filter(x => x.c.period === 'annual');
-            const renderRow = ({ c, index }) => (
-              <ChargeRow
-                key={c.id}
-                c={c}
-                index={index}
-                people={people}
-                nets={netsActive}
-                onEdit={() => setEditingCharge(c)}
-                onRemove={() => { if (confirm(`Supprimer la charge « ${c.label || 'cette ligne'} » ?`)) removeCharge(c.id); }}
-                onDrop={onChargeDrop}
-              />
-            );
-            const emptyMsg = (txt) => <div className="ch-vide">{txt}</div>;
-            return (
-              <>
-                <h3 className="settings-group-title">Charges mensuelles</h3>
-                <div className="ch-liste">
-                  {monthly.length ? monthly.map(renderRow) : emptyMsg('Aucune charge mensuelle pour ce scénario.')}
-                </div>
-                <button className="btn-add ch-ajout" onClick={() => setEditingCharge('new')}>Ajouter une charge mensuelle</button>
-
-                <h3 className="settings-group-title">Charges annuelles<AideChamp>Réparties sur 12 mois ; celles qui portent le point ambre sont mises de côté chaque mois sur le Livret A.</AideChamp></h3>
-                <div className="ch-liste">
-                  {annual.length ? annual.map(renderRow) : emptyMsg('Aucune charge annuelle.')}
-                </div>
-                <button className="btn-add ch-ajout" onClick={() => setEditingCharge('new-annual')}>Ajouter une charge annuelle</button>
-              </>
-            );
-          })()}
-        </>
-      ) : (
-        /* ---- Vue Comparaison : un tableau par personne, scénarios en lignes ---- */
-        <div className="cmp-d1">
-          {people.map((p, i) => (
-            <div key={p.id} className="ch-carte cmpp">
-              <div className="ch-carte-tete">
-                <span className="ch-av ch-av--petit" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span>
-                <b>{p.label}</b>
-              </div>
-              <div className="cmpp-scroll">
-                <table className="cmpp-tab">
-                  <thead>
-                    <tr>
-                      <th className="cmpp-sc">Scénario</th>
-                      {cmpRows.map(r => <th key={r.key} title={r.label} aria-label={r.label}>{r.court ? <><span className="cmp-long">{r.label}</span><span className="cmp-court">{r.court}</span></> : r.label}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cmpList.map(({ s, m }) => {
-                      const isBase = s.id === baseScenario.id;
-                      return (
-                        <tr key={s.id} className={isBase ? 'ref' : ''}>
-                          <td className="cmpp-sc">{s.name || '(sans nom)'}{isBase && <span className="cmp-star"> ★</span>}</td>
-                          {cmpRows.map(r => (
-                            <td key={r.key} className="num">
-                              {cmpEur(m.ss[r.key][p.id])}
-                              {!isBase && cmpDelta(m.ss[r.key][p.id], baseM.ss[r.key][p.id], r.dir)}
-                            </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))}
+          <button type="button" className="dropdown-item" onClick={() => setFenetre('reglages')}>
+            <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="settings" size={14} /></span>
+            Réglages
+          </button>
+        </Dropdown>
+      }>
+      {/* LE HAUT DE LA FENÊTRE (31/12/2026, maquette choisie par l'utilisateur) : les onglets des scénarios seuls sur leur ligne, et
+          le « ⋯ » de l'en-tête pour le reste. Avant : onglets, « + », « Comparer » et « ⋯ » ensemble, trop serrés au téléphone ; la
+          liste déroulante de la v1406 n'a pas plu. Un seul scénario : rien à choisir, pas de ligne. */}
+      {data.scenarios.length > 1 && (
+        <div className="charges-tabbar">
+          <OngletsScenarios scenarios={data.scenarios} baseId={baseScenario.id} actifId={active.id} onChoisir={setActiveId} />
         </div>
       )}
 
-      {editingScenario && (
+      {/* SYNTHÈSE EN TÊTE (31/12/2026, choix de l'utilisateur sur maquette) : un bloc par personne — son revenu et son tampon
+          en gris, le crayon qui les modifie, puis les trois DESTINATIONS du mois. Elle remplace la section « Revenus nets »,
+          les lignes de la synthèse et la légende des points (chaque point est posé sur sa case). « Il reste » n'y est plus :
+          c'était le PEA + le tampon, à l'arrondi du livret près ; la vue « Comparer » le donne toujours. */}
+      <h3 className="settings-group-title">Synthèse<AideChamp>Où va l'argent chaque mois. Le Livret A met de côté les charges annuelles, arrondi aux 5 € supérieurs. Le PEA reçoit le reste, arrondi aux 5 € inférieurs, une fois le tampon gardé sur le compte courant.</AideChamp></h3>
+      {people.map((p, i) => {
+        const tamponMin = tamponMinDe(active.incomes?.[p.id]);
+        const { compteJoint, livret, pea, tampon } = syntheseDe(sum, p.id, tamponMin);
+        return (
+          <div key={p.id} className="ch-carte ch-pers">
+            <div className="ch-carte-tete" data-locate={`rev-${p.id}`}>
+              <span className="ch-av" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span>
+              <span className="ch-nom">
+                <b>{p.label}</b>
+                <small>
+                  <span>Revenu {eurCourt(sum.nets[p.id])}</span><i> · </i>
+                  {tampon < 0
+                    ? <span className="ch-manque">il manque {eur(-tampon)}</span>
+                    : tampon < tamponMin
+                      ? <span className="ch-tampon-bas">tampon {eur(tampon)} sur {eurCourt(tamponMin)}</span>
+                      : <span>tampon {eur(tampon)}</span>}
+                </small>
+              </span>
+              <button className="tx-edit" onClick={() => setEditingRevenu(p.id)} title="Modifier le revenu et le tampon" aria-label={`Modifier le revenu et le tampon de ${p.label}`}><Icon name="pencil" size={13} /></button>
+            </div>
+            <IndicateursFenetre cellules={[
+              { label: <>Compte joint<span className="charge-vir-dot" /></>, value: eur(compteJoint) },
+              { label: <>Livret A<span className="charge-prov-dot" /></>, value: eurCourt(livret) },
+              { label: 'PEA', value: eurCourt(pea) },
+            ]} />
+          </div>
+        );
+      })}
+
+      {/* Charges — deux listes (mensuelles / annuelles), édition via sous-modale.
+          On garde l'index d'origine dans active.charges pour le glisser-déposer. */}
+      {(() => {
+        const indexed = (active.charges || []).map((c, index) => ({ c, index }));
+        const monthly = indexed.filter(x => x.c.period !== 'annual');
+        const annual = indexed.filter(x => x.c.period === 'annual');
+        const renderRow = ({ c, index }) => (
+          <ChargeRow
+            key={c.id}
+            c={c}
+            index={index}
+            people={people}
+            nets={netsActive}
+            onEdit={() => setEditingCharge(c)}
+            onRemove={() => { if (confirm(`Supprimer la charge « ${c.label || 'cette ligne'} » ?`)) removeCharge(c.id); }}
+            onDrop={onChargeDrop}
+          />
+        );
+        const emptyMsg = (txt) => <div className="ch-vide">{txt}</div>;
+        return (
+          <>
+            <h3 className="settings-group-title">Charges mensuelles</h3>
+            <div className="ch-liste">
+              {monthly.length ? monthly.map(renderRow) : emptyMsg('Aucune charge mensuelle pour ce scénario.')}
+            </div>
+            <button className="btn-add ch-ajout" onClick={() => setEditingCharge('new')}>Ajouter une charge mensuelle</button>
+
+            <h3 className="settings-group-title">Charges annuelles<AideChamp>Réparties sur 12 mois ; celles qui portent le point ambre sont mises de côté chaque mois sur le Livret A.</AideChamp></h3>
+            <div className="ch-liste">
+              {annual.length ? annual.map(renderRow) : emptyMsg('Aucune charge annuelle.')}
+            </div>
+            <button className="btn-add ch-ajout" onClick={() => setEditingCharge('new-annual')}>Ajouter une charge annuelle</button>
+          </>
+        );
+      })()}
+
+      {fenetre === 'comparer' && (
+        <Modal liste title="Comparer les scénarios" icon="receipt" subtitle="Charges" size="xl" onClose={() => setFenetre(null)}>
+          <ComparaisonScenarios scenarios={data.scenarios} baseScenario={baseScenario} people={people} />
+        </Modal>
+      )}
+
+      {fenetre === 'reglages' && (
+        <Modal liste title="Réglages" icon="settings" subtitle="Charges" onClose={() => setFenetre(null)}>
+          <ListeReglages
+            module="checking"
+            elements={data.scenarios.map(s => {
+              const n = (s.charges || []).length;
+              const ref = s.id === baseScenario.id;
+              return { id: s.id, nom: `${s.name || '(sans nom)'}${ref ? ' ★' : ''}`, locate: `sc-reg-${s.id}`,
+                sous: `${n} charge${n > 1 ? 's' : ''}${ref ? ' · scénario de référence' : ''}` };
+            })}
+            onModifier={setEditingScenario}
+            onDeplacer={deplacerScenario}
+            libelleAjout="Nouveau scénario"
+            onAjouter={() => setEditingScenario('new')}
+          />
+        </Modal>
+      )}
+
+      {editingScenario === 'new' && (
         <ScenarioForm
-          nom={active.name}
-          estReference={isBaseline}
-          peutSupprimer={data.scenarios.length > 1}
-          onClose={() => setEditingScenario(false)}
-          onSubmit={(nom, reference) => {
-            renameScenario(nom);
-            if (reference && !isBaseline) setData(d => ({ ...d, baselineScenarioId: active.id }));
-            setEditingScenario(false);
-          }}
-          onDelete={() => { setEditingScenario(false); deleteScenario(); }}
-          refuserReference={() => refuser(showToastCharges, 'Choisis un autre scénario comme référence : il en faut toujours un.')}
+          copieDe={active.name || '(sans nom)'}
+          showToast={showToastCharges}
+          onClose={() => setEditingScenario(null)}
+          onSubmit={(nom) => { addScenario(nom); setEditingScenario(null); }}
         />
       )}
+      {editingScenario && editingScenario !== 'new' && (() => {
+        const sc = data.scenarios.find(s => s.id === editingScenario);
+        if (!sc) return null;
+        const estReference = sc.id === baseScenario.id;
+        return (
+          <ScenarioForm
+            nom={sc.name}
+            estReference={estReference}
+            peutSupprimer={data.scenarios.length > 1}
+            onClose={() => setEditingScenario(null)}
+            onSubmit={(nom, reference) => {
+              patchScenario(sc.id, { name: nom });
+              if (reference && !estReference) setData(d => ({ ...d, baselineScenarioId: sc.id }));
+              allumerLigne(`sc-reg-${sc.id}`);
+              setEditingScenario(null);
+            }}
+            onDelete={() => { if (deleteScenario(sc)) setEditingScenario(null); }}
+            refuserReference={() => refuser(showToastCharges, 'Choisis un autre scénario comme référence : il en faut toujours un.')}
+          />
+        );
+      })()}
 
       {editingRevenu && (() => {
         const p = people.find(x => x.id === editingRevenu);

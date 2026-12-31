@@ -1259,7 +1259,7 @@ function App() {
 // COMPOSITEUR du navigateur : la goutte glisse à 60fps même pendant que
 // React monte le nouveau module (le montage bloquait le thread principal
 // → animation `left` saccadée, diagnostiqué sur retour utilisateur).
-// Desktop (seg-indicator) et Charges restent en mode `left` historique.
+// Desktop (seg-indicator) reste en mode `left` historique.
 function useSlideIndicator(containerRef, indicatorRef, activeSelector, deps, followKey, useTransform = false) {
   const prevFollowKey = useRef(followKey);
   // L'onglet actif au passage précédent (29/11/2026) : la capsule qui change de largeur SANS changement d'onglet (une

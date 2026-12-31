@@ -421,6 +421,8 @@ input[type="month"] {
   .modal .modal-header { padding-bottom: 22px; }
   .modal .modal-header + .modal-body { padding-top: 0; } /* 24 px tout autour de l'icône (choix de l'utilisateur, 15/11/2026) */
 }
+.modal-actions { margin-left: auto; margin-right: -4px; flex: none; } /* le « ⋯ » à 8 px de la croix */
+.modal-actions .dropdown-item { white-space: nowrap; }
 .btn-icon.modal-x { width: 36px; height: 36px; border-radius: 50%; background: var(--surface-alt); flex: none; }
 /* `--bord-fen` : la marge des côtés du contenu. Le liseré d'une ligne modifiée se pose au bord de la fenêtre, à -1 fois cette valeur. */
 .modal-body { --bord-fen: 24px; padding: var(--bord-fen); overflow-y: auto; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -525,83 +527,6 @@ input[type="month"] {
 @media (hover: hover) { .charges-table tbody tr:hover { background: var(--surface-alt); } }
 .charges-table tbody tr:last-child td { border-bottom: none; }
 /* (Les colonnes "personnes" n'ont volontairement pas de fond différent.) */
-/* ============================================================
-   Segmented control générique — même langage que la nav desktop
-   (rail gris, segments sans bordure, pastille foncée glissante
-   .seg-indicator positionnée par useSlideIndicator).
-   Utilisé par les onglets de scénarios du module Charges.
-   ============================================================ */
-.seg-bar { display: flex; align-items: center; gap: 8px; }
-.seg-rail {
-  position: relative;
-  display: inline-flex; gap: 3px; align-items: center;
-  background: #eef1f5;
-  border-radius: var(--r-touche); padding: 3px;
-  overflow-x: auto; max-width: 100%;
-  flex: 0 1 auto; min-width: 0;
-}
-.seg-rail::-webkit-scrollbar { display: none; }
-/* La forme standard, en plus : un `scrollbar-color` (posé sur écran tactile et
-   hérité, DEV v1088) peut faire ignorer `::-webkit-scrollbar` au navigateur. */
-.seg-rail { scrollbar-width: none; }
-/* Vue « Comparer » de la répartition des charges : la pastille du scénario s'efface D'UN COUP (15/11/2026) — sa rétraction
-   animée se lisait comme un glissement jusqu'au bouton « Comparer », qui n'est pas dans le rail. Cf. charges.js. */
-.seg-rail.en-comparaison .seg-indicator { opacity: 0; transition: none; }
-.seg-tab {
-  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
-  padding: 7px 13px; background: transparent;
-  border: none; border-radius: 8px;
-  color: var(--text-muted); font-size: 13px; font-weight: 500;
-  cursor: pointer; transition: color 0.15s; white-space: nowrap;
-  position: relative; z-index: 1;
-  /* 🔴 `translateZ(0)` INDISPENSABLE sur iOS — ce n'est pas une optimisation.
-     Diagnostiqué le 01/08/2026 sur captures iPhone : l'onglet ACTIF s'affichait
-     comme un rectangle NOIR SANS AUCUN TEXTE. `.seg-indicator` porte `transform`
-     + `will-change: transform`, ce qui la promeut dans sa propre couche de
-     composition ; or WebKit peint une couche promue AU-DESSUS de ses voisines
-     non promues, en IGNORANT le `z-index: 1` ci-dessus. La pastille recouvrait
-     donc le libellé. En promouvant l'onglet lui aussi, les deux couches
-     redeviennent comparables et l'ordre d'empilement est respecté.
-     ⚠️ Ne se déclenche QUE sur petit écran avec un nom long : c'est là que le rail
-     devient défilant (`overflow-x: auto`), et ce défaut de composition de WebKit
-     se manifeste surtout dans un conteneur qui défile. D'où son invisibilité
-     totale sur desktop, dans la pane et dans tout émulateur.
-     ⚠️ Le correctif de la veille (les libellés dans les deps de
-     `useSlideIndicator`) a rendu ce symptôme PLUS net, pas moins : la pastille
-     ayant enfin la largeur exacte du libellé, elle le masque en ENTIER au lieu
-     d'en laisser dépasser un bout.
-     ⚠️ `.module-tab` et `.tab-item` (l.~1948 et ~2042) ont la même structure et
-     la même pastille promue : à vérifier sur iPhone dans le même passage.
-     ⇒ Ne pas retirer en croyant nettoyer une promesse de couche inutile. */
-  transform: translateZ(0);
-}
-@media (hover: hover) { .seg-tab:hover { color: var(--text); } }
-.seg-tab-active { color: white; }
-@media (hover: hover) { .seg-tab-active:hover { color: white; } }
-/* Le « + » est une ACTION → bouton fantôme carré hors du rail */
-.seg-add {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  width: 32px; height: 32px;
-  border: 1px dashed var(--border-strong); border-radius: var(--r-touche);
-  background: transparent; color: var(--text-muted);
-  font-size: 16px; line-height: 1; cursor: pointer; transition: all 0.15s;
-}
-@media (hover: hover) { .seg-add:hover { color: var(--accent); border-color: var(--accent); } }
-/* Segment autonome ÉPINGLÉ hors du rail (ex. « Comparer ») : toujours
-   visible même si le rail défile, icône + libellé complets, foncé quand
-   la vue est active. */
-.seg-solo {
-  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
-  padding: 9px 14px;
-  background: #eef1f5; border: none; border-radius: var(--r-touche);
-  color: var(--text-muted); font-size: 13px; font-weight: 500;
-  cursor: pointer; transition: all 0.15s; white-space: nowrap;
-  margin-left: auto;
-}
-@media (hover: hover) { .seg-solo:hover { color: var(--text); } }
-.seg-solo.on { background: var(--text); color: white; }
-@media (hover: hover) { .seg-solo.on:hover { color: white; } }
-
 /* L'ALLUMAGE d'une ligne (`.row-flash`, 2,4 s) : résultat de recherche (requestLocate), ligne créée ou modifiée, valeurs
    ou prix mis à jour (allumerLignes) — une seule forme dans toute l'app.
    Piste B (27/11/2026, décision de l'utilisateur, planche « À essayer » et trois relectures impeccable / apple-design) : plus
@@ -676,9 +601,21 @@ input[type="month"] {
   display: flex; align-items: center; gap: 8px;
   margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
 }
-/* Onglets de scénarios : rail segmented (défile horizontalement si besoin,
-   le scénario cliqué est recentré via scrollIntoView) + « Comparer »
-   épinglé à droite, toujours visible avec icône + texte. */
+/* Les onglets des scénarios : le rail `.cp-seg`, à la hauteur d'un doigt (44, onglets de 38) et qui glisse si les noms ne tiennent
+   pas. Sélecteurs à deux classes : le bloc `.cp-seg` et sa version téléphone sont plus bas dans le fichier. */
+.charges-tabbar .ch-scenarios { max-width: 100%; box-sizing: border-box; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; --fg: 0px; --fd: 0px; }
+.charges-tabbar .ch-scenarios::-webkit-scrollbar { display: none; }
+.charges-tabbar .ch-scenarios .cp-seg-item { flex: 0 0 auto; min-height: 38px; padding: 0 14px; white-space: nowrap; font-family: inherit; }
+.charges-tabbar .ch-scenarios.reste-g { --fg: 28px; }
+.charges-tabbar .ch-scenarios.reste-d { --fd: 28px; }
+.charges-tabbar .ch-scenarios.reste-g, .charges-tabbar .ch-scenarios.reste-d {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fg), #000 calc(100% - var(--fd)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fg), #000 calc(100% - var(--fd)), transparent);
+}
+@media (max-width: 640px) {
+  .charges-tabbar .ch-scenarios { display: flex; width: 100%; }
+  .charges-tabbar .ch-scenarios .cp-seg-item { flex: 1 0 auto; padding: 0 12px; }
+}
 
 /* Zone scénario : ligne compacte (nom + référence + corbeille) */
 .charges-scenario-head {
@@ -793,8 +730,6 @@ input[type="month"] {
 /* ── Répartition des charges, version 2 (15/11/2026, Mockup-Repartition-Charges) ─────────────────────────────────────
    Lignes de charge et de revenu au format des lignes d'opération ; synthèse et comparaison en cartes grises comme
    « Mettre à jour les valeurs ». Classes neuves (ch-*) : les anciennes règles .charge-row ne s'y appliquent pas. */
-.seg-kebab { padding: 9px 12px; font-size: 16px; line-height: 1; }
-.seg-solo + .seg-kebab { margin-left: 0; }
 .ch-liste { border-top: 1px solid var(--border); }
 .ch-ligne { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 32px; align-items: center; gap: 8px; height: var(--ligne-petit); padding: 4px 0 4px 3px; border-bottom: 1px solid var(--border); } /* 16/11/2026 (Mockup-Listes-Fenetres) : poignée à 3 px du trait, comme le compte courant ; crayon à 11 (0 et 5 avant) */
 .ch-grip { display: grid; place-items: center; height: 100%; color: var(--text-subtle); cursor: grab; touch-action: none; }
@@ -854,9 +789,11 @@ input[type="month"] {
 .ch-carte.cmpp .cmpp-tab td { font-size: 13px; padding: 9px 8px; }
 @media (max-width: 400px) { .ch-carte.cmpp .cmpp-tab th, .ch-carte.cmpp .cmpp-tab td { padding-left: 5px; padding-right: 5px; } } /* « Comparer » : cinq colonnes sans défiler à 393 px */
 .cmp-court { display: none; }
-@media (max-width: 389px) { .cmp-long { display: none; } .cmp-court { display: inline; } } /* « Cpt joint » là où « Compte joint » déborderait (idée de l'utilisateur) */
+.cmp-serre .cmp-long { display: none; } .cmp-serre .cmp-court { display: inline; } /* « Cpt joint » quand la place manque : posée après mesure (ComparaisonScenarios) */
 .ch-carte.cmpp .cmpp-tab td.cmpp-sc, .ch-carte.cmpp .cmpp-tab th.cmpp-sc { background: var(--surface); padding-left: 0; box-shadow: none; }
 .ch-carte.cmpp .cmpp-tab th:last-child, .ch-carte.cmpp .cmpp-tab td:last-child { padding-right: 0; }
+.cmp-serre .cmpp-tab td.cmpp-sc, .cmp-serre .cmpp-tab th.cmpp-sc { min-width: 52px; }
+.cmp-serre .cmpp-tab td.cmpp-sc { white-space: normal; } /* encore trop juste : le nom passe à la ligne plutôt que de cacher un montant */
 .ch-carte.cmpp .cmpp-tab tr.ref td, .ch-carte.cmpp .cmpp-tab tr.ref td.cmpp-sc { background: var(--surface); }
 .ch-carte.cmpp .cmpp-tab tr.ref td.cmpp-sc { color: var(--accent); }
 .ch-carte.cmpp .cmpp-tab tbody tr td { border-top: 1px solid var(--border); }
@@ -1003,7 +940,7 @@ input[type="month"] {
   max-width: 100%;
 }
 .app-bar-nav::-webkit-scrollbar { display: none; }
-.app-bar-nav { scrollbar-width: none; } /* cf. .seg-rail */
+.app-bar-nav { scrollbar-width: none; } /* un `scrollbar-color` hérité peut faire ignorer `::-webkit-scrollbar` */
 .seg-indicator {
   position: absolute; left: 0;
   background: var(--text); border-radius: 8px;
@@ -1517,6 +1454,12 @@ input[type="month"] {
 .support-row.support-row, .op-row.op-row, .modal-scroll-list .op-row.op-row, .section-block .portfolio-list-row.portfolio-list-row { padding-left: 0; padding-right: 0; }
 .modal .support-row.support-row { grid-template-columns: 34px minmax(0, 1fr) 32px; gap: 12px; height: var(--ligne-moyen); } /* palier MOYEN (34 / 56) dans les fenêtres, 26/11/2026 — 42 / 64 avant ; écart 12 au téléphone aussi (8 avant), pour partir comme le titre */
 .modal .support-row .support-icon { width: 34px; height: 34px; font-size: 12px; }
+.modal .support-row.ligne-glisse { grid-template-columns: 14px 34px minmax(0, 1fr) 32px; } /* « Réglages » des scénarios, 31/12/2026 : la poignée des charges, 8 px avant la pastille */
+.ligne-glisse > .ch-grip { position: relative; margin-right: -4px; width: 18px; justify-items: start; }
+.ligne-glisse > .ch-grip::before { content: ""; position: absolute; inset: 0 -8px 0 -10px; }
+.ligne-glisse.dragging { opacity: 0.15; }
+.ligne-glisse.drag-over-top { box-shadow: inset 0 2px 0 0 var(--accent); }
+.ligne-glisse.drag-over-bottom { box-shadow: inset 0 -2px 0 0 var(--accent); }
 .op-row.op-row { grid-template-columns: 20px minmax(0, 1fr) auto 32px; }
 .op-row.op-row > .tx-edit { margin-left: 0; transform: none; }
 .portfolio-list-row.portfolio-list-row { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
