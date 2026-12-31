@@ -422,7 +422,6 @@ input[type="month"] {
   .modal .modal-header + .modal-body { padding-top: 0; } /* 24 px tout autour de l'icône (choix de l'utilisateur, 15/11/2026) */
 }
 .modal-actions { margin-left: auto; margin-right: -4px; flex: none; } /* le « ⋯ » à 8 px de la croix */
-.modal-actions .dropdown-item { white-space: nowrap; }
 .btn-icon.modal-x { width: 36px; height: 36px; border-radius: 50%; background: var(--surface-alt); flex: none; }
 /* `--bord-fen` : la marge des côtés du contenu. Le liseré d'une ligne modifiée se pose au bord de la fenêtre, à -1 fois cette valeur. */
 .modal-body { --bord-fen: 24px; padding: var(--bord-fen); overflow-y: auto; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -465,6 +464,7 @@ input[type="month"] {
   border-radius: var(--r-touche); font-size: 14px; font-weight: 500;
   color: var(--text); text-align: left; cursor: pointer;
   transition: background 0.1s; font-family: inherit;
+  white-space: nowrap; /* le menu s'élargit : un libellé ne passe jamais sur deux lignes */
 }
 @media (hover: hover) { .dropdown-item:hover { background: var(--surface-hover); } }
 .dropdown-item-danger { color: var(--danger-fonce); }

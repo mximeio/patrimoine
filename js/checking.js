@@ -468,7 +468,7 @@ function CheckingView({ ctx, onBack }) {
       `\n\n⚠️ ${zéros.length} récurrent${zéros.length > 1 ? 's sont' : ' est'} à ${eur(0)}`
       + ` (${zéros.map(r => (r.label || '').trim() || 'sans libellé').join(', ')})`
       + ` et ser${zéros.length > 1 ? 'ont pré-remplis tels quels' : 'a pré-rempli tel quel'}.`;
-    if (!confirm(`Créer la feuille ${monthLabel(k)} ?\n\nLes entrées et sorties récurrentes seront pré-remplies.${alerteZéros}`)) return;
+    if (!confirm(`Créer la feuille ${monthLabel(k).toLowerCase()} ?\n\nLes entrées et sorties récurrentes seront pré-remplies.${alerteZéros}`)) return;
     const newChecking = {
       ...checking,
       months: { ...checking.months, [k]: createMonthData(checking, k, checkingDatesEnabled(profile)) },
@@ -562,10 +562,12 @@ function CheckingView({ ctx, onBack }) {
   // Gel / dégel du mois (v485). Confirmations en confirm() natif, comme
   // partout ailleurs dans l'app. Le drapeau frozen ne change aucun montant :
   // pas de cascade TR à recalculer.
+  // Le mois AFFICHÉ, nommé dans le menu et dans les questions (31/12/2026) : « ce mois » pouvait se lire « le mois en cours ».
+  const moisEnPhrase = monthLabel(curKey).toLowerCase();
   const freezeMonth = () => {
     const unpointed = (m.operations || []).filter(o => !o.pointed).length;
     if (unpointed > 0 && !confirm(
-      `Figer ${monthLabel(curKey)} ?\n\n${unpointed} opération${unpointed > 1 ? 's ne sont pas pointées' : " n'est pas pointée"} dans ce mois. Un mois figé ne peut plus être modifié ni pointé sans être défigé.`
+      `Figer ${moisEnPhrase} ?\n\n${unpointed} opération${unpointed > 1 ? 's ne sont pas pointées' : " n'est pas pointée"} dans ce mois. Un mois figé ne peut plus être modifié ni pointé sans être défigé.`
     )) return;
     // Écriture partielle : le gel ne touche que ce mois, et aucun montant ne
     // change → pas de cascade TR à propager (cf. le commentaire ci-dessus).
@@ -573,7 +575,7 @@ function CheckingView({ ctx, onBack }) {
     showToast(`${monthLabel(curKey)} figé`);
   };
   const unfreezeMonth = () => {
-    if (!confirm(`Défiger ${monthLabel(curKey)} ?\n\nLes modifications de ce mois se répercuteront sur les mois suivants ("Reste mois préc."). Pense à le re-figer après tes retouches.`)) return;
+    if (!confirm(`Défiger ${moisEnPhrase} ?\n\nLes modifications de ce mois se répercuteront sur les mois suivants ("Reste mois préc."). Pense à le re-figer après tes retouches.`)) return;
     // Défigeage → retour en « tout affiché » (v512, décision utilisateur) :
     // on repart d'une vue complète pour les retouches, le masquage se
     // réactive à la demande.
@@ -585,7 +587,7 @@ function CheckingView({ ctx, onBack }) {
     // Un mois figé ne se supprime pas (l'item du kebab est désactivé —
     // ceci est la ceinture ET les bretelles).
     if (m.frozen) { showToast('Mois figé — défige-le avant de le supprimer'); return; }
-    if (!confirm(`Supprimer ${monthLabel(curKey)} ?\n\nToutes les lignes (entrées, sorties, TR) seront effacées.`)) return;
+    if (!confirm(`Supprimer ${moisEnPhrase} ?\n\nToutes les lignes (entrées, sorties, TR) seront effacées.`)) return;
     // ⚠️ RESTE SUR LE `.set()` COMPLET — par CHOIX, pas par impossibilité.
     // Une suppression partielle marche (`FieldValue.delete()` sur
     // `FieldPath('months', mKey)` retire bien la clé, vérifié sur Firestore le
@@ -694,20 +696,22 @@ function CheckingView({ ctx, onBack }) {
                 <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="arrowLeftRight" size={14} /></span>
                 Opérations récurrentes
               </button>
-              {ctx.chargesMember && (
-                <button className="dropdown-item" onClick={() => setShowCharges(true)}>
-                  <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="receipt" size={14} /></span>
-                  Charges
-                </button>
-              )}
               <button className="dropdown-item" onClick={() => setShowReglages(true)}>
                 <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="settings" size={14} /></span>
                 Réglages
               </button>
+              {/* Trois groupes, un par portée (31/12/2026, demande de l'utilisateur) : ce compte · les charges, partagées à deux · le mois. */}
+              {ctx.chargesMember && <>
+                <div className="dropdown-separator" />
+                <button className="dropdown-item" onClick={() => setShowCharges(true)}>
+                  <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="receipt" size={14} /></span>
+                  Répartition des charges
+                </button>
+              </>}
               <div className="dropdown-separator" />
               <button className="dropdown-item" onClick={frozen ? unfreezeMonth : freezeMonth}>
                 <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name={frozen ? 'unlock' : 'lock'} size={14} /></span>
-                {frozen ? 'Défiger ce mois' : 'Figer ce mois'}
+                {frozen ? 'Défiger' : 'Figer'} {moisEnPhrase}
               </button>
               <button
                 className="dropdown-item dropdown-item-danger"
@@ -716,7 +720,7 @@ function CheckingView({ ctx, onBack }) {
                 title={frozen ? 'Mois figé — défige-le d’abord' : undefined}
               >
                 <span style={{ color: frozen ? COLORS.subtle : 'var(--danger-fonce)', display: 'inline-flex' }}><Icon name="trash" size={14} /></span>
-                Supprimer ce mois
+                Supprimer {moisEnPhrase}
               </button>
             </Dropdown></>}
         pied={(() => {

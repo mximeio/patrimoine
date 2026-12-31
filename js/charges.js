@@ -800,7 +800,7 @@ function ChargesModal({ ctx, onClose }) {
   const showToastCharges = ctx.showToast;
 
   return (
-    <Modal liste title="Charges" icon="receipt" subtitle="Compte partagé" size="xl" onClose={onClose}
+    <Modal liste title="Répartition des charges" icon="receipt" subtitle="Compte partagé" size="xl" onClose={onClose}
       actions={
         <Dropdown trigger={<button type="button" className="btn-icon modal-x" aria-label="Actions">⋯</button>}>
           {data.scenarios.length > 1 && (
