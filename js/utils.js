@@ -108,9 +108,9 @@ const fmtPct = (n, { signe = true, dec = 2 } = {}) => {
 //     lèverait, et ces champs sont optionnels.
 // ⚠️ UNE SEULE EXCEPTION, et elle est VOULUE : `.cmpd-round` dans `charges.js` garde son
 // `toFixed(0)`. Ce n'est pas un oubli — `.cmpd-exact` / `.cmpd-round` sont deux versions
-// du MÊME chiffre, et le CSS bascule de l'une à l'autre (l'exacte en desktop, l'arrondie
-// sur smartphone, cf. styles.css §589). Les passer tous deux à deux décimales
-// supprimerait la version compacte pensée pour le téléphone.
+// du MÊME chiffre, et le CSS bascule de l'une à l'autre selon la place MESURÉE dans
+// « Comparer les scénarios » (31/12/2026). Les passer tous deux à deux décimales
+// supprimerait la version compacte pensée pour les petits téléphones.
 // 🔻 ROGNAGE DES ZÉROS DE QUEUE — EXAMINÉ ET ÉCARTÉ LE 01/09/2026. Afficher « 70.5 % »
 // au lieu de « 70.50 % », et « 70 % » au lieu de « 70.00 % », a été proposé puis écarté :
 //   • `tabular-nums` (styles.css:225) égalise la LARGEUR des chiffres, pas leur NOMBRE —
@@ -121,7 +121,7 @@ const fmtPct = (n, { signe = true, dec = 2 } = {}) => {
 //   • une cible « 15 % » face à un poids calculé « 15.03 % » rouvre la gêne MÊME qui a fait
 //     naître la règle ci-dessus — cause différente (la valeur, non le fichier), effet identique.
 // ⇒ Quand la compacité est vraiment nécessaire, c'est `.cmpd-exact` / `.cmpd-round` qui
-//   répond : pilotée par l'ÉCRAN, jamais par la valeur.
+//   répond : pilotée par la PLACE, pour tout le tableau à la fois.
 // ⚠️ Ne concerne PAS les montants en euros : eux ont déjà `fmt` / `fmtNoDec`.
 const eur = (n) => eurFormatter.format(n || 0).replace(',', '.').replace(/^-/, '\u2212');
 const r2 = (n) => Math.round(n * 100) / 100;
