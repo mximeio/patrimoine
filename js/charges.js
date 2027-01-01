@@ -472,33 +472,21 @@ function ChargeForm({ initial, people, nets, onSubmit, onDelete, defaultPeriod =
 // ============================================================
 //  Modale Charges
 // ============================================================
-// Fenêtre « Scénario » (version 2, 15/11/2026) : le nom, l'interrupteur « Scénario de référence » et la suppression, comme
-// les Réglages d'une enveloppe. Le scénario de référence ne se retire pas d'ici (il en faut toujours un) : on en choisit un
-// autre. `copieDe` = création : le nouveau scénario reprend les charges et les revenus du scénario affiché.
-function ScenarioForm({ copieDe, showToast, nom, estReference, peutSupprimer, onClose, onSubmit, onDelete, refuserReference }) {
+// Fenêtre « Scénario » : le nom et la suppression. La référence se choisit à l'ÉTOILE de la liste « Réglages » (01/01/2027, idée de
+// l'utilisateur) ; l'interrupteur « Scénario de référence » et son refus (« il en faut toujours un ») sont retirés. `copieDe` = création : le nouveau scénario reprend les charges et les revenus du scénario affiché.
+function ScenarioForm({ copieDe, showToast, nom, peutSupprimer, onClose, onSubmit, onDelete }) {
   const [valeur, setValeur] = useState(nom || '');
-  const [reference, setReference] = useState(!!estReference);
   return (
-    <Modal title={copieDe ? 'Nouveau scénario' : 'Scénario'} icon="receipt" subtitle={copieDe ? `Copie de ${copieDe}` : 'Charges'} onClose={onClose} dirty={valeur !== (nom || '') || reference !== !!estReference}>
+    <Modal title={copieDe ? 'Nouveau scénario' : 'Scénario'} icon="receipt" subtitle={copieDe ? `Copie de ${copieDe}` : 'Charges'} onClose={onClose} dirty={valeur !== (nom || '')}>
       <form noValidate onSubmit={(e) => {
         e.preventDefault();
         if (copieDe && !valeur.trim()) { refuser(showToast, REFUS.nomObligatoire); return; }
-        onSubmit(valeur.trim() || 'Sans nom', reference);
+        onSubmit(valeur.trim() || 'Sans nom');
       }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <label className="label">Nom du scénario</label>
           <input type="text" className="input" value={valeur} onChange={(e) => setValeur(e.target.value)} placeholder="ex: Paris, Rennes…" />
         </div>
-        {!copieDe && (
-          <div className="settings-groupe">
-            <ModuleToggleRow
-              label="Scénario de référence"
-              hint="Base de la comparaison (★)"
-              enabled={reference}
-              onChange={(v) => { if (!v && estReference) { refuserReference(); return; } setReference(v); }}
-            />
-          </div>
-        )}
         {/* La corbeille à droite d'« Enregistrer », comme une charge ou un actif physique (26/11/2026, décision de
             l'utilisateur) : l'encadré rouge « Supprimer ce scénario » est retiré. Sa phrase (« Ses charges et ses revenus seront
             supprimés ») vit dans la confirmation. */}
@@ -534,6 +522,9 @@ function RevenuForm({ personne, scenario, valeur, tampon, onClose, onSubmit }) {
   );
 }
 
+// L'étoile qui suit le nom du scénario de référence (onglets, « Comparer »). L'espace insécable la garde collée au nom.
+const EtoileReference = () => <>{'\u00a0'}<span className="ch-etoile" role="img" aria-label="scénario de référence"><Icon name="etoilePleine" size={12} /></span></>;
+
 // Le scénario affiché : des onglets, au style des étapes de « Calculer un versement » (31/12/2026, choix de l'utilisateur, qui en
 // aura 2 ou 3). Les noms sont les siens, donc de longueur libre : quand ils ne tiennent pas, la ligne glisse sur le côté, un
 // fondu dit de quel côté il en reste, et l'onglet choisi est amené au milieu.
@@ -566,7 +557,7 @@ function OngletsScenarios({ scenarios, baseId, actifId, onChoisir }) {
     <div className="cp-seg ch-scenarios" role="group" aria-label="Scénario affiché" ref={ligne} onScroll={marquer}>
       {scenarios.map(s => (
         <button key={s.id} type="button" className={`cp-seg-item${s.id === actifId ? ' cp-seg-item--actif' : ''}`} aria-pressed={s.id === actifId}
-          onClick={() => onChoisir(s.id)}>{s.name || '(sans nom)'}{s.id === baseId ? '\u00a0★' : ''}</button>
+          onClick={() => onChoisir(s.id)}>{s.name || '(sans nom)'}{s.id === baseId && <EtoileReference />}</button>
       ))}
     </div>
   );
@@ -662,7 +653,7 @@ function ComparaisonScenarios({ scenarios, baseScenario, people }) {
             <thead>
               <tr>
                 <th scope="col"><span className="cmp-pers"><span className="ch-av ch-av--petit" style={{ background: personLightAt(i), color: personTextAt(i) }}>{initials(p.label)}</span><span>{p.label}</span></span></th>
-                {colonnes.map(c => <th key={c.s.id} scope="col" className={c.ref ? 'cmp-ref' : ''}>{c.s.name || '(sans nom)'}{c.ref ? '\u00a0★' : ''}</th>)}
+                {colonnes.map(c => <th key={c.s.id} scope="col" className={c.ref ? 'cmp-ref' : ''}>{c.s.name || '(sans nom)'}{c.ref && <EtoileReference />}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -731,7 +722,7 @@ function ChargesModal({ ctx, onClose }) {
   }, [data]);
 
   const people = data.people;
-  // v617 — On ouvre sur le scénario de RÉFÉRENCE (celui marqué ★), pas sur le
+  // v617 — On ouvre sur le scénario de RÉFÉRENCE (celui à l'étoile), pas sur le
   // premier du tableau : la référence est le scénario canonique, c'est celui
   // qu'on veut voir en arrivant. Sans ça, le module s'ouvrait sur scenarios[0]
   // par simple effet de bord de l'ordre de stockage (cas réel : ouverture sur
@@ -867,16 +858,24 @@ function ChargesModal({ ctx, onClose }) {
               </span>
               <button className="tx-edit" onClick={() => setEditingRevenu(p.id)} title="Modifier le revenu et le tampon" aria-label={`Modifier le revenu et le tampon de ${p.label}`}><Icon name="pencil" size={13} /></button>
             </div>
-            <div className="ind-fen ch-comptes">
-              <div className="ind-fen-cel"><small>{compteEnCourt('joint')}<span className="charge-vir-dot" /></small><b className="num">{eur(compteJoint)}</b></div>
-              <div className="ind-fen-cel"><small>Livret A<span className="charge-prov-dot" /></small><b className="num">{eurCourt(livret)}</b></div>
-              <div className="ind-fen-cel"><small>PEA</small><b className="num">{eurCourt(pea)}</b></div>
-              <div className="ind-fen-cel ch-courant">
-                <div><small>{compteEnCourt('courant')}</small><b className="num">{eur(courant)}</b></div>
-                <div><small>dont charges</small><b className="num">{eur(directes)}</b></div>
-                <div><small>dont tampon</small><b className={`num${tampon < 0 ? ' ch-manque' : tampon < tamponMin ? ' ch-tampon-bas' : ''}`}>{eur(tampon)}{tampon >= 0 && tampon < tamponMin && <i> sur {eurCourt(tamponMin)}</i>}</b></div>
-              </div>
+            {/* LA BARRE (01/01/2027, maquette validée par l'utilisateur) : le revenu d'un bout à l'autre, un morceau par compte ; elle
+                remplace les cases grises. Les points de la légende sont ceux des charges (indigo, ambre). Un compte courant négatif
+                (il manque de l'argent) n'a pas de morceau : la phrase du dessous le dit, en rouge. */}
+            <div className="ch-barre" aria-hidden="true">
+              {[['joint', compteJoint], ['livret', livret], ['pea', pea], ['courant', courant]].map(([cle, v]) => (
+                v > 0 ? <span key={cle} className={`ch-barre-${cle}`} style={{ flexGrow: v }} /> : null))}
             </div>
+            <div className="ch-comptes">
+              <div><small><span className="charge-vir-dot" />{compteEnCourt('joint')}</small><b className="num">{eur(compteJoint)}</b></div>
+              <div><small><span className="charge-prov-dot" />Livret A</small><b className="num">{eurCourt(livret)}</b></div>
+              <div><small><span className="charge-pea-dot" />PEA</small><b className="num">{eurCourt(pea)}</b></div>
+              <div><small><span className="charge-cc-dot" />{compteEnCourt('courant')}</small><b className="num">{eur(courant)}</b></div>
+            </div>
+            <p className="ch-dont num">{compteEnCourt('courant')}{'\u00a0'}: {eur(directes)} de charges, {tampon < 0
+              ? <b className="ch-manque">il manque {eur(-tampon)}</b>
+              : tampon < tamponMin
+                ? <b className="ch-tampon-bas">{eur(tampon)} de tampon sur {eurCourt(tamponMin)}</b>
+                : <>{eur(tampon)} de tampon</>}</p>
           </div>
         );
       })}
@@ -930,8 +929,10 @@ function ChargesModal({ ctx, onClose }) {
             elements={data.scenarios.map(s => {
               const n = (s.charges || []).length;
               const ref = s.id === baseScenario.id;
-              return { id: s.id, nom: `${s.name || '(sans nom)'}${ref ? ' ★' : ''}`, locate: `sc-reg-${s.id}`,
-                sous: `${n} charge${n > 1 ? 's' : ''}${ref ? ' · scénario de référence' : ''}` };
+              return { id: s.id, nom: s.name || '(sans nom)', locate: `sc-reg-${s.id}`,
+                sous: `${n} charge${n > 1 ? 's' : ''}${ref ? ' · scénario de référence' : ''}`,
+                // Un seul scénario : rien à choisir, pas d'étoile. L'écriture suit l'effet debouncé de `data`.
+                etoile: data.scenarios.length > 1 ? { active: ref, aide: ref ? 'Scénario de référence' : 'Prendre comme référence', choisir: () => setData(d => ({ ...d, baselineScenarioId: s.id })) } : null };
             })}
             onModifier={setEditingScenario}
             onDeplacer={deplacerScenario}
@@ -952,21 +953,17 @@ function ChargesModal({ ctx, onClose }) {
       {editingScenario && editingScenario !== 'new' && (() => {
         const sc = data.scenarios.find(s => s.id === editingScenario);
         if (!sc) return null;
-        const estReference = sc.id === baseScenario.id;
         return (
           <ScenarioForm
             nom={sc.name}
-            estReference={estReference}
             peutSupprimer={data.scenarios.length > 1}
             onClose={() => setEditingScenario(null)}
-            onSubmit={(nom, reference) => {
+            onSubmit={(nom) => {
               patchScenario(sc.id, { name: nom });
-              if (reference && !estReference) setData(d => ({ ...d, baselineScenarioId: sc.id }));
               allumerLigne(`sc-reg-${sc.id}`);
               setEditingScenario(null);
             }}
             onDelete={() => { if (deleteScenario(sc)) setEditingScenario(null); }}
-            refuserReference={() => refuser(showToastCharges, 'Choisis un autre scénario comme référence : il en faut toujours un.')}
           />
         );
       })()}

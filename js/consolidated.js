@@ -555,26 +555,14 @@ function PatrimoineEvolutionChart({ data, enabled, profile }) {
 // un TOUCHER FRANC affiche le mois au lever, jusqu'au toucher suivant ailleurs ou au défilement. À la souris : le survol.
 // Pas d'animation d'arrivée (décision du 23/11/2026) ; un changement de période garde sa transition courte.
 const HAUTEUR_COURBE = 172;
-function EvolutionLue({ data, categories, ligneValeur }) {
+// Le geste de lecture d'un mois. `cle` change avec la période.
+function useLectureMois(n, cle) {
   const [lu, setLu] = useState(null);       // l'indice du mois lu ; null = au repos
   const surface = useRef(null);
-  const zone = useRef(null);
   const geste = useRef(null);               // un toucher en cours : { x, y, etat: 'attente' | 'lecture' }
   const fixe = useRef(false);               // la lecture vient d'un toucher franc : elle reste affichée
-  const [largeurZone, setLargeurZone] = useState(0);
-  const n = data.length;
   // Une autre période remet au repos (la clé, et non le tableau, recréé à chaque rendu de la vue).
-  const cle = `${n}:${data[0].monthKey}`;
   useEffect(() => { fixe.current = false; setLu(null); }, [cle]);
-  useEffect(() => {
-    const el = zone.current;
-    if (!el) return undefined;
-    const maj = () => setLargeurZone(el.clientWidth);
-    maj();
-    const ro = window.ResizeObserver ? new ResizeObserver(maj) : null;
-    if (ro) ro.observe(el);
-    return () => { if (ro) ro.disconnect(); };
-  }, []);
   // La lecture d'un toucher franc se ferme au toucher suivant hors de la courbe et au défilement — comme les bulles d'aide.
   useEffect(() => {
     const ailleurs = (e) => {
@@ -621,7 +609,22 @@ function EvolutionLue({ data, categories, ligneValeur }) {
   };
   const annuler = () => { geste.current = null; if (!fixe.current) setLu(null); };
   const sortie = (e) => { if (e.pointerType === 'mouse') setLu(null); };
-
+  return { lu, surface, gestes: { onPointerDown: appui, onPointerMove: deplacement, onPointerUp: lever, onPointerCancel: annuler, onPointerLeave: sortie } };
+}
+function EvolutionLue({ data, categories, ligneValeur }) {
+  const zone = useRef(null);
+  const [largeurZone, setLargeurZone] = useState(0);
+  const n = data.length;
+  const { lu, surface, gestes } = useLectureMois(n, `${n}:${data[0].monthKey}`);
+  useEffect(() => {
+    const el = zone.current;
+    if (!el) return undefined;
+    const maj = () => setLargeurZone(el.clientWidth);
+    maj();
+    const ro = window.ResizeObserver ? new ResizeObserver(maj) : null;
+    if (ro) ro.observe(el);
+    return () => { if (ro) ro.disconnect(); };
+  }, []);
   // Les largeurs fixes des montants (le plus long de la période, chiffres comptés comme des « 0 » : le canvas ignore
   // `tabular-nums`), en euros ronds et avec les centimes, et celles des noms : de quoi décider ce qui tient.
   const largeursDe = (centimes) => categories.map((c) =>
@@ -643,7 +646,7 @@ function EvolutionLue({ data, categories, ligneValeur }) {
         {d ? (
           <>
             <div className="evo-l1">
-              <span className="evo-mois">{d.labelFull}</span>
+              <span className="evo-mois">{d.monthKey === currentMonthKey() ? "Aujourd'hui" : d.labelFull}</span>
               <span className="evo-droite">
                 {iLu === 0
                   ? <span className="evo-ecart evo-ecart--debut">début de la période</span>
@@ -680,7 +683,7 @@ function EvolutionLue({ data, categories, ligneValeur }) {
             garde l'horizontale pour la lecture. */}
         <div ref={surface} className="evo-surface" role="img"
           aria-label={`Courbe du patrimoine total, de ${data[0].labelFull.toLowerCase()} à ${data[n - 1].labelFull.toLowerCase()}`}
-          onPointerDown={appui} onPointerMove={deplacement} onPointerUp={lever} onPointerCancel={annuler} onPointerLeave={sortie} />
+          {...gestes} />
       </div>
     </>
   );
@@ -750,10 +753,8 @@ function TickAxeMois({ x, y, payload, parLibelle }) {
     </g>
   );
 }
-function EvolutionAiresChart({ data, lu, width, height, style }) {
-  const duree = useDureeAnimationGraphique();
-  // L'axe des mois : l'échelle de `etiquettesAxeMois` (utils.js), recalculée à chaque largeur et à chaque période.
-  const axe = useMemo(() => {
+function useAxeMois(data, width) {
+  return useMemo(() => {
     if (!width || !data || data.length < 2) return null;
     // 12 px visés entre deux noms : le texte dessiné par le SVG est un peu plus large que la mesure du canvas (9 px relevés pour
     // 10 visés, DEV v1274).
@@ -761,6 +762,16 @@ function EvolutionAiresChart({ data, lu, width, height, style }) {
     const parLibelle = new Map(r.etiquettes.map(e => [data[e.i].label, e]));
     return { ticks: r.etiquettes.map(e => data[e.i].label), parLibelle, avecAn: r.etiquettes.some(e => e.an) };
   }, [data, width]);
+}
+function axeMois(axe) {
+  return axe
+    ? <XAxis dataKey="label" ticks={axe.ticks} interval={0} tick={<TickAxeMois parLibelle={axe.parLibelle} />} tickLine={false} axisLine={false} height={axe.avecAn ? 34 : 22} />
+    : <XAxis dataKey="label" tick={{ fontSize: 11, fill: COLORS.muted }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />;
+}
+function EvolutionAiresChart({ data, lu, width, height, style }) {
+  const duree = useDureeAnimationGraphique();
+  // L'axe des mois : l'échelle de `etiquettesAxeMois` (utils.js), recalculée à chaque largeur et à chaque période.
+  const axe = useAxeMois(data, width);
   // Le mois lu (`EvolutionLue`) : une ligne PLEINE de 1 px en `--text-subtle` — 3:1, la couleur des signes ; le pointillé, dans
   // l'app, veut dire « vide, à faire » — et le point sur la courbe. Recharts ne suit plus rien lui-même (plus de `Tooltip`).
   const point = lu == null ? null : data[lu];
@@ -772,9 +783,7 @@ function EvolutionAiresChart({ data, lu, width, height, style }) {
           <stop offset="1" stopColor={COURBE_TOTAL} stopOpacity={0} />
         </linearGradient>
       </defs>
-      {axe
-        ? <XAxis dataKey="label" ticks={axe.ticks} interval={0} tick={<TickAxeMois parLibelle={axe.parLibelle} />} tickLine={false} axisLine={false} height={axe.avecAn ? 34 : 22} />
-        : <XAxis dataKey="label" tick={{ fontSize: 11, fill: COLORS.muted }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />}
+      {axeMois(axe)}
       <YAxis hide domain={['dataMin', 'dataMax']} />
       <Area type="monotone" dataKey="total" stroke={COURBE_TOTAL} strokeWidth={2.5} fill="url(#evo-fond)" activeDot={false}
         animationBegin={0} animationDuration={duree} />

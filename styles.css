@@ -750,9 +750,9 @@ input[type="month"] {
 .ch-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 11px; font-weight: 500; color: var(--text-light); white-space: nowrap; flex: none; }
 .ch-tag--perso { border-color: transparent; font-weight: 700; } /* initiales de qui paie seul : le fond pâle et le gras des pastilles des revenus (.ch-av), même taille que les autres pastilles — DEV v1315 */
 .ch-montant { white-space: nowrap; }
-.ch-montant-val { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--danger-fonce); }
+.ch-montant-val { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }
 .ch-montant > .cur { font-size: 14px; color: var(--text-muted); }
-.ch-montant .charge-montant-tip { color: var(--danger-fonce); }
+.ch-montant .charge-montant-tip { color: var(--text); }
 /* Le soulignement est celui de la PROD (.charge-montant-tip plus bas : pointillé gris discret, décalé de 3 px) — plus de bordure rouge. */
 .ch-ligne.dragging { opacity: 0.15; }
 .ch-ligne.drag-over-top { box-shadow: inset 0 2px 0 0 var(--accent); }
@@ -775,30 +775,30 @@ input[type="month"] {
 .ch-pers > .ch-carte-tete { gap: 12px; min-height: var(--ligne-moyen); }
 .ch-pers .ch-nom { flex: 1 1 0; }
 .ch-pers .ch-nom small { font-variant-numeric: tabular-nums; }
-.ch-pers .ind-fen-cel i { font-size: 12px; font-style: normal; font-weight: 500; } /* tampon pas atteint : « 195.34 € sur 300 € » */
-.ch-pers .ch-tampon-bas { color: var(--warning-fonce); }
-.ch-pers .ch-manque { color: var(--danger-fonce); }
-.ch-pers .ind-fen-cel :is(.charge-vir-dot, .charge-prov-dot) { width: 6px; height: 6px; margin-left: 5px; vertical-align: 1px; }
-.ch-pers .ch-comptes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 3.3fr); }
-.ch-courant { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
-.ch-courant > div { min-width: 0; }
+.ch-pers .ch-tampon-bas { color: var(--warning-fonce); font-weight: 600; }
+.ch-pers .ch-manque { color: var(--danger-fonce); font-weight: 600; }
+/* La barre du revenu et sa légende (01/01/2027). `min-width` : un petit montant garde un morceau visible. */
+.ch-barre { display: flex; gap: 2px; margin: 2px 0 12px; }
+.ch-barre > span { flex: 1 1 0; min-width: 4px; height: 10px; border-radius: 3px; transition: flex-grow .3s cubic-bezier(.2,.8,.2,1); }
+.ch-barre-joint { background: var(--accent); }
+.ch-barre-livret { background: var(--warning); }
+.ch-barre-pea, .charge-pea-dot { background: var(--success-fonce); }
+.ch-barre-courant, .charge-cc-dot { background: #a5b4fc; }
+.charge-pea-dot, .charge-cc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.ch-pers .ch-comptes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+.ch-comptes > div { min-width: 0; white-space: nowrap; }
+.ch-comptes small { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--text-light); }
+.ch-comptes small > :first-child { flex: none; }
+.ch-comptes b { display: block; margin-top: 2px; font-size: 14px; font-weight: 600; }
+.ch-dont { margin: 10px 0 0; font-size: 12px; color: var(--text-light); }
+.ch-etoile { display: inline-flex; vertical-align: -1px; }
+.charges-tabbar .ch-etoile svg { stroke: currentColor; stroke-width: 2; } /* pas le vert des coches de `.cp-seg-item svg` */
 .ch-court { display: none; }
-@media (max-width: 860px) {
-  .ch-pers .ch-comptes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ch-courant { grid-column: 1 / -1; gap: 0 28px; }
-}
-@media (max-width: 480px) { .ch-courant i { display: block; } }
-@media (max-width: 420px) { .ch-courant { gap: 0 12px; grid-template-columns: 1.15fr 1fr 1fr; } }
-@media (max-width: 380px) {
-  .ch-courant { gap: 0 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
   .ch-long { display: none; }
   .ch-court { display: inline; }
 }
-@media (max-width: 360px) {
-  .ch-pers > .ch-carte-tete { padding-bottom: 4px; }
-  .ch-pers .ind-fen { gap: 6px; }
-  .ch-pers .ind-fen-cel :is(.charge-vir-dot, .charge-prov-dot) { margin-left: 3px; width: 5px; height: 5px; }
-}
+@media (max-width: 360px) { .ch-pers .ch-comptes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .charge-badge { width: 24px; height: 24px; font-size: 11px; }
 
 /* Formulaire "Charge" : segmented control + ligne mensuel */
@@ -1457,6 +1457,9 @@ input[type="month"] {
 .modal .support-row.support-row { grid-template-columns: 34px minmax(0, 1fr) 32px; gap: 12px; height: var(--ligne-moyen); } /* palier MOYEN (34 / 56) dans les fenêtres, 26/11/2026 — 42 / 64 avant ; écart 12 au téléphone aussi (8 avant), pour partir comme le titre */
 .modal .support-row .support-icon { width: 34px; height: 34px; font-size: 12px; }
 .modal .support-row.ligne-glisse { grid-template-columns: 14px 34px minmax(0, 1fr) 32px; } /* « Réglages » des scénarios, 31/12/2026 : la poignée des charges, 8 px avant la pastille */
+/* L'étoile de référence, juste avant le crayon (01/01/2027) : même rond de 32, une colonne de plus. */
+.modal .support-row.ligne-glisse:has(> .ligne-etoile) { grid-template-columns: 14px 34px minmax(0, 1fr) 32px 32px; }
+.modal .support-row > .ligne-etoile.ligne-etoile.ligne-etoile--active { color: var(--accent); } /* .ligne-etoile deux fois : passe devant le survol de la ligne */
 .ligne-glisse > .ch-grip { position: relative; margin-right: -4px; width: 18px; justify-items: start; }
 .ligne-glisse > .ch-grip::before { content: ""; position: absolute; inset: 0 -8px 0 -10px; }
 .ligne-glisse.dragging { opacity: 0.15; }

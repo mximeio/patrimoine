@@ -731,6 +731,9 @@ function Icon({ name, size = 16, color }) {
     // Recentré (DEV v1095) : encre 0,6 unité trop haut.
     // La POIGNÉE de glisser-déposer (modernisation C', 15/11/2026) : six points, deux colonnes de trois.
     poignee: <g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>,
+    // L'étoile du scénario de référence (01/01/2027) : en contour, ou pleine.
+    etoile: <path d="M12 2.9l2.8 5.7 6.3.9-4.55 4.43 1.07 6.25L12 17.2l-5.62 2.98 1.07-6.25L2.9 9.5l6.3-.9z"/>,
+    etoilePleine: <path d="M12 2.9l2.8 5.7 6.3.9-4.55 4.43 1.07 6.25L12 17.2l-5.62 2.98 1.07-6.25L2.9 9.5l6.3-.9z" fill="currentColor"/>,
     pencil: <g transform="translate(0 0.6)"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></g>,
     comment: <><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></>,
     lock: <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>,
@@ -1319,6 +1322,8 @@ function PastilleEntite({ module, nom }) {
 // mettait à 14 px de plus à gauche et 12 en bas, relevé par l'utilisateur le 26/11/2026.
 // `onDeplacer(drop)` (31/12/2026, les scénarios des charges) : une poignée à gauche, et la ligne se glisse comme une charge. Absent, ou
 // une seule ligne : pas de poignée.
+// `e.etoile` = { active, choisir, aide } (01/01/2027, demande de l'utilisateur ; les scénarios des charges) : une étoile juste avant le
+// crayon, pleine sur l'élément retenu. Une seule pleine à la fois : toucher celle-là ne fait rien.
 function LigneReglage({ e, module, onModifier, poignee, cible }) {
   return (
     <div ref={cible} className={`support-row${poignee ? ' ligne-glisse' : ''}`} data-locate={e.locate}>
@@ -1328,6 +1333,10 @@ function LigneReglage({ e, module, onModifier, poignee, cible }) {
         <div className="support-name">{e.nom}</div>
         <div className="support-sub">{e.sous}</div>
       </div>
+      {e.etoile && (
+        <button type="button" className={`tx-edit ligne-etoile${e.etoile.active ? ' ligne-etoile--active' : ''}`} aria-pressed={e.etoile.active}
+          onClick={() => { if (!e.etoile.active) e.etoile.choisir(); }} title={e.etoile.aide} aria-label={`${e.etoile.aide} : ${e.nom}`}><Icon name={e.etoile.active ? 'etoilePleine' : 'etoile'} size={17} /></button>
+      )}
       <button type="button" className="tx-edit" onClick={() => onModifier(e.id)} title="Modifier" aria-label={`Modifier ${e.nom}`}><Icon name="pencil" size={13} /></button>
     </div>
   );
