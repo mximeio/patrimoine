@@ -197,7 +197,7 @@ function SavingsConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, onCre
 
 // Ligne d'un livret dans la vue consolidée, calque sur PortfolioListRow.
 // L'avatar prend la teinte de la rubrique (plus une couleur par livret depuis le 15/11/2026).
-// Sous-titre : date de la dernière opération (la liste interne est
+// Sous-titre : la date SEULE de la dernière opération (02/01/2027, règle de l'utilisateur : la carte de tête la nomme déjà) (la liste interne est
 // triée par date desc → la 1ère est la plus récente).
 function SavingsListRow({ saving, colorIndex, onClick }) {
   const balance = computeSavingsBalance(saving);
@@ -214,7 +214,7 @@ function SavingsListRow({ saving, colorIndex, onClick }) {
         <div className="portfolio-list-name">{saving.name}</div>
         <div className="portfolio-list-sub">
           {lastOp
-            ? `Dernière opération le ${fmtDate(lastOp.date)}`
+            ? fmtDate(lastOp.date)
             : 'Aucune opération'}
         </div>
       </div>
