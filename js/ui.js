@@ -1051,6 +1051,11 @@ function MontantTete({ value }) {
 // devant le texte au lieu de la barre de 3 px sous le montant. LA BARRE EST GARDÉE EN RÉSERVE, à la demande de l'utilisateur :
 // repasser cette constante à 'barre' la remet telle qu'elle était (rendu et CSS `.ct-fil` conservés, coche après l'intitulé).
 const JAUGE_TETE = 'anneau';
+// La longueur à tracer. 🔴 Les bouts ronds du trait débordent d'une demi-épaisseur de chaque côté : tracée telle quelle, une part de 95 %
+// refermait l'anneau, qui paraissait plein avec 152.99 € à pointer (02/01/2027). On les retire de la longueur, et il reste toujours
+// `VIDE_ANNEAU` px d'ouverture tant que tout n'est pas pointé. `p` de 0 à 1, `c` = circonférence, `ep` = épaisseur.
+const VIDE_ANNEAU = 5;
+const traitAnneau = (p, fait, c, ep) => fait ? c : Math.max(0.01, Math.min(c * p, c - VIDE_ANNEAU) - ep);
 // L'anneau : piste à 22 % de la couleur du texte, part pointée pleine (sens des aiguilles d'une montre, départ à midi) ;
 // tout pointé : anneau plein vert menthe et coche dedans (elle quitte l'intitulé).
 function AnneauTete({ part, fait }) {
@@ -1060,8 +1065,8 @@ function AnneauTete({ part, fait }) {
   return (
     <svg className="ct-anneau" width={d} height={d} viewBox={`0 0 ${d} ${d}`} role="img" aria-label={fait ? 'tout pointé' : `${Math.round(p * 100)} % pointé`}>
       <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth={ep} />
-      {p > 0 && <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={coul} strokeWidth={ep} strokeLinecap={p >= 1 ? 'butt' : 'round'}
-        strokeDasharray={`${(c * p).toFixed(2)} ${c.toFixed(2)}`} transform={`rotate(-90 ${d / 2} ${d / 2})`} />}
+      {p > 0 && <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={coul} strokeWidth={ep} strokeLinecap={fait ? 'butt' : 'round'}
+        strokeDasharray={`${traitAnneau(p, fait, c, ep).toFixed(2)} ${c.toFixed(2)}`} transform={`rotate(${fait ? -90 : -90 + (ep / 2 / r) * 180 / Math.PI} ${d / 2} ${d / 2})`} />}
       {fait && <path d="M8.7 14.6l3.6 3.6 7-7.8" fill="none" stroke="#6ee7b7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
   );

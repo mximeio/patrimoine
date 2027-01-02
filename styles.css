@@ -1216,7 +1216,9 @@ input[type="month"] {
 .ct-cel-souligne small > span { text-decoration: underline dotted; text-decoration-color: rgba(255,255,255,0.7); text-underline-offset: 2px; }
 .ct-cel-souligne small { padding-bottom: 3px; margin-bottom: -3px; } /* sinon le pointillé, sous la ligne, est rogné (overflow: hidden) */
 .ct-cel.ct-cel-bulle:focus-visible { outline: 2px solid rgba(255,255,255,0.7); outline-offset: 3px; border-radius: 6px; }
-.ct-anneau { flex: none; display: block; }
+/* `overflow: visible` : l'anneau touche les bords de son dessin. Navigateur à 110 %, ses 28 px en font 30.8 et le bord droit était rogné,
+   aplati (relevé de l'utilisateur, 02/01/2027). */
+.ct-anneau { flex: none; display: block; overflow: visible; }
 .ct-cel-tx { min-width: 0; flex: 1; }
 .ct-cel--anneau .ct-cel-tx { container-type: inline-size; }
 .ct-cel .ct-reste { display: none; }
