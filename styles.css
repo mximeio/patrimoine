@@ -1469,16 +1469,16 @@ input[type="month"] {
 .op-row.op-row > .tx-edit { margin-left: 0; transform: none; }
 .portfolio-list-row.portfolio-list-row { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
 .portfolio-list-row.portfolio-list-row:has(> .portfolio-list-av) { grid-template-columns: 42px minmax(0, 1fr) auto 32px; height: var(--ligne-grand); } /* palier GRAND (42 / 64) : 11 px autour, comme les supports détenus — la règle de 64 plus haut perdait contre celle de 60 plus bas (62 mesurés), 26/11/2026 */
-.supports-groupe .support-edit-row.support-edit-row { grid-template-columns: 34px minmax(0, 1fr) auto 32px; padding-left: 0; padding-right: 0; height: var(--ligne-moyen); column-gap: 12px; cursor: default; } /* palier MOYEN (fenêtre), 26/11/2026 — 42 / 62 avant */
+.supports-groupe .support-edit-row.support-edit-row { grid-template-columns: 34px minmax(0, 1fr) 32px; padding-left: 0; padding-right: 0; height: var(--ligne-moyen); column-gap: 12px; cursor: default; } /* palier MOYEN (fenêtre), 26/11/2026 — 42 / 62 avant */
 .supports-groupe .support-icon, .maj-sup .support-icon, .cp-lbl .support-icon, .cp-tete .support-icon { width: 34px; height: 34px; border-radius: var(--r-touche); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
-.supports-groupe .support-total { padding: 12px 37px 12px 0; } /* le total tombe sur la colonne des cibles : bouton de 32 + écart de 5 */
+.supports-groupe .support-total { padding: 12px 0; } /* jusqu'à la marge : plus de colonne des cibles au-dessus (02/01/2027) */
 /* ÉCART AVANT LE ROND : 5 px PARTOUT (26/11/2026, demande de l'utilisateur : « j'aime bien comme le crayon », qui laisse plus de place
    au reste). C'était l'écart du crayon des opérations (`column-gap: 5px`) ; les autres lignes avaient 12 px (8 au téléphone), 10 pour
    les supports. On ne touche pas l'écart de la ligne (pastille, nom) : c'est la cellule AVANT le rond qui déborde dans l'écart par une
    marge négative — sa colonne rétrécit d'autant, le libellé y gagne la place. */
 .portfolio-list-row > .portfolio-list-right { margin-right: -7px; }
 .modal .support-row > .support-main { margin-right: -7px; }
-.supports-groupe .support-edit-row > .support-edit-cible { margin-right: -7px; } /* écart de 12 depuis les trois paliers (10 avant) : le nom part comme le titre */
+.supports-groupe .support-edit-row > .support-edit-name { margin-right: -7px; }
 .modal .support-row > .tx-edit, .op-row > .tx-edit, .supports-groupe .support-edit-row > .tx-edit, .portfolio-list-row > .portfolio-list-arrow,
 .section-block.ops-c .tx-row > .tx-edit, .liste-rec .recurring-row > .tx-edit, .liste-rec .composite-comp-row > .tx-edit, .modal .tx-row.tr-row > .tx-edit, .ch-ligne > .tx-edit, .ch-pers > .ch-carte-tete > .tx-edit {
   position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
@@ -2600,7 +2600,6 @@ button.stat-card {
 @media (hover: hover) { .support-edit-row:hover { background: var(--surface-alt); } }
 .support-edit-dot { width: 16px; height: 16px; border-radius: 5px; flex-shrink: 0; }
 .support-edit-name { font-size: 14px; font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.support-edit-cible { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Maquette C' (fenReglagesEnv, 15/11/2026) : la liste des supports en groupe gris, ligne entière cliquable. */
 /* Liste des supports au format des autres listes (15/11/2026, simulation Mockup-Arrondis-Supports) : fond blanc, trait en
@@ -2618,7 +2617,6 @@ button.stat-card {
 /* Coupé en largeur seulement : en hauteur, la zone à toucher du nom (.infotip-txt, 9 px de plus en haut et en bas) reste entière. */
 @supports (overflow: clip) { .support-edit-l1 { overflow-x: clip; overflow-y: visible; } }
 .support-edit-part { font-size: 12px; font-weight: 400; color: var(--text-muted); white-space: nowrap; }
-.supports-groupe .support-edit-cible { font-size: 14px; font-weight: 500; color: var(--text); }
 /* (`.support-edit-chev` retiré le 26/11/2026, 2ᵉ temps d'A3 : le chevron des supports est devenu un crayon, `.tx-edit`.) */
 .support-total { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 35px 12px 11px; font-size: 14px; } /* 35 px à droite : le total tombe sur la colonne des cibles, qui s'arrête avant le chevron des lignes (11 + 14 + 10) ; 11 à gauche, comme les lignes (16/11/2026) */
 .support-total b { font-weight: 600; }
@@ -2656,13 +2654,6 @@ button.stat-card {
 .support-type-cell { flex: 1; min-width: 0; }
 .support-color-cell { flex: 0 0 auto; }
 
-/* v593 : sur une ligne de support, nom complet si la place le permet (desktop
-   + smartphone paysage), nom court sinon (smartphone portrait). Pur CSS. */
-.support-name-short { display: none; }
-@media (max-width: 640px) and (orientation: portrait) {
-  .support-name-full { display: none; }
-  .support-name-short { display: inline; }
-}
 .settings-card-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 16px; margin-bottom: 12px;
@@ -3928,10 +3919,16 @@ button.stat-card {
    (`rgb(245,158,11)` au lieu du rouge attendu). */
 .net-dot--grave { background: var(--danger); }
 
-/* Mention « charges incluses / absentes » dans la confirmation de restauration
+/* Le choix des charges (interrupteur, 02/01/2027), sa mise en garde, et la mention « charges absentes » de la fenêtre de comparaison
    (31/07/2026). Même motif que .rc-safe ; la variante « absentes » est neutre
    et NON alarmante : une sauvegarde sans charges n'est pas un défaut, c'est
    simplement une sauvegarde d'avant ce jour. */
+.restore-confirm .rc-choix { margin: 16px 0 0; }
+.restore-confirm .rc-choix ~ .rc-safe { margin-top: 10px; }
+.restore-confirm .rc-safe:has(+ .rc-safe) { margin-bottom: 10px; }
+.restore-confirm .rc-safe + .rc-safe { margin-top: 10px; }
+.restore-confirm .rc-charges.attention, .restore-confirm .rc-charges.attention svg { color: #7c5206; }
+.restore-confirm .rc-charges.attention { background: var(--warning-light); border-color: #fde68a; }
 .rc-charges.absentes { background: var(--surface-hover); border-color: var(--border); color: var(--text-light); }
 .tabbar-more { position: relative; }
 /* Header desktop : bouton 36px plus petit que le cercle mobile → point
@@ -4161,17 +4158,19 @@ button.stat-card {
    ticker · ISIN sous le nom complet d'un support, total annuel sous les parts
    d'une charge. */
 .infotip-sous { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+/* Les deux prix d'une part, sous le nom complet d'un support détenu (02/01/2027). */
+.infotip-prix { display: grid; gap: 3px; }
+.infotip-prix > span { display: flex; justify-content: space-between; gap: 24px; color: var(--text-muted); }
+.infotip-prix b { font-weight: 600; color: var(--text); white-space: nowrap; }
 .infotip-tete { display: block; margin-bottom: 2px; font-weight: 600; } /* la première ligne d'une bulle riche (le total par mois d'une charge annuelle, DEV v1314) */
-/* Les deux déclencheurs « en touchant » du portrait téléphone (nom d'un support,
+/* Les déclencheurs d'une bulle (nom d'un support dans les « Réglages », parts,
    montant d'une charge) : un pointillé dit qu'on peut toucher. */
 .support-nom-tip, .charge-montant-tip { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
-/* Fenêtres de saisie, portrait téléphone (`NomsEnSaisie`, 30/12/2026) : le code, puis son nom court dessous. Le nom se coupe
-   par « … » quand l'écart prend sa place : le code ne bouge pas. Pointillé sous la dernière ligne. Marge négative : même cible au doigt, même hauteur de ligne. */
-.support-nom-tip--saisie { display: grid; gap: 1px; justify-content: start; min-width: 0; max-width: 100%; margin: -9px 0; text-decoration: none; }
-.support-nom-tip--saisie > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@supports (overflow: clip) { .support-nom-tip--saisie > * { overflow-x: clip; overflow-y: visible; } } /* sinon le pointillé est rogné */
-.support-nom-tip--saisie > .support-nom-court, .support-nom-tip--saisie > b:last-child { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
-.support-nom-court { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+/* Le nom d'un support : pointillé sous le libellé gris seulement (02/01/2027) ; la zone à toucher reste tout le nom. */
+.support-nom-tip--lib { text-decoration: none; }
+.support-nom-tip--lib .support-lib { text-decoration: underline dotted; text-decoration-color: rgba(100, 116, 139, 0.55); text-underline-offset: 3px; }
+/* Fenêtres de saisie : le nom sur une ligne, coupé par « … ». */
+.nom-saisie { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* ⚠️ Dans la colonne flex du montant, `.infotip-txt` devient un bloc : son
    padding vertical (la cible au doigt) ferait GRANDIR la ligne de 18 pt. La
    marge négative le compense — même cible, même hauteur de ligne. */
@@ -4452,6 +4451,9 @@ button.stat-card {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Les parts ouvrent une bulle : la ligne n'est coupée qu'en largeur, sinon le pointillé est rogné et la zone à toucher réduite. */
+  @supports (overflow: clip) { .support-sub { overflow-x: clip; overflow-y: visible; } }
+  .support-sub .support-nom-tip { padding: 14px 0; }
   /* Supports détenus : Famille A (entité du portefeuille, comme un compte d'épargne) */
   .support-row { padding: 10px 12px; gap: 8px; }
   /* Opérations : Famille B (transaction) */
@@ -4838,10 +4840,11 @@ button.stat-card {
 /* Sur une ligne de support, le delta est repoussé à DROITE du libellé — même
    motif que l'en-tête replié : identité à gauche, montant à droite. */
 .maj-sup-lbl .maj-delta, .cp-lbl .maj-delta { margin-left: auto; flex: none; white-space: nowrap; }
-/* Étape 1 de « Calculer un versement » : deux champs par ligne. Mesuré : « +24 354.04 € » tient à côté du code à 430 px, pas à 412.
-   Même seuil pour « Mettre à jour les prix » : à 393 px, l'écart mettait le nom d'un actif sur deux lignes pendant la saisie.
-   Dans les deux, l'écart total reste en bas. */
-@media (max-width: 429px) { .cp-lbl .maj-delta, .maj-sup--actif .maj-delta { display: none; } }
+/* « Mettre à jour les prix » : à 393 px, l'écart mettait le nom d'un actif sur deux lignes pendant la saisie. L'écart total reste en bas. */
+@media (max-width: 429px) { .maj-sup--actif .maj-delta { display: none; } }
+/* « Calculer un versement », deux champs par ligne : pas d'écart par ligne en portrait téléphone, il coupait tous les noms (02/01/2027) ;
+   reste celui du total. */
+@media (max-width: 640px) and (orientation: portrait) { .cp-lbl .maj-delta { display: none; } }
 /* Très petit téléphone, toutes les enveloppes : le code avant tout, l'écart reste en tête de l'enveloppe. */
 @media (max-width: 360px) { .maj-env .maj-sup .maj-delta { display: none; } }
 .maj-vide { color: var(--text-muted); font-size: 13px; padding: 4px 0 2px; } /* ligne simple dans une carte, comme les charges vides — plus d'italique (15/11/2026) */
@@ -5144,7 +5147,6 @@ button.cp-seg-item { cursor: pointer; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @supports (overflow: clip) { .cp-lbl-t { overflow-x: clip; overflow-y: visible; } } /* la zone à toucher du nom reste entière en hauteur */
 .cp-lbl b { font-weight: 500; } /* la graisse d'un nom de support partout ailleurs (30/12/2026) */
-.cp-lbl-sec { font-size: 12px; color: var(--text-muted); }
 .cp-sanscible { text-align: right; color: var(--text-muted); }
 .cp-note { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin: 4px 0 0; }
 .cp-th-court { display: none; }
@@ -5221,8 +5223,8 @@ button.cp-seg-item { cursor: pointer; }
 .cp-ident { flex: 1 1 0; min-width: 0; }
 .cp-nom { font-size: 14px; font-weight: 500; line-height: 20px; overflow-wrap: anywhere; }
 .cp-sous { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; font-size: 12px; line-height: 16px; color: var(--text-muted); white-space: nowrap; }
-/* La cible en texte gris, sans pastille (30/12/2026), comme dans la liste des supports. */
-.cp-cible { display: inline-flex; align-items: center; gap: 4px; }
+/* La cible derrière sa mire, à côté du résultat (02/01/2027), comme dans les « Réglages ». */
+.cp-cible { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
 .cp-prix-rappel { font-size: 12px; color: var(--text-muted); }
 /* « · déduit » — le prix vient du montant payé, pas de la saisie de l'étape 1.
    En indigo comme le liseré des lignes ajustées : les deux marquent une
@@ -5234,7 +5236,7 @@ button.cp-seg-item { cursor: pointer; }
 .cp-achat .input { width: 100%; }
 .cp-parts { flex: none; width: 88px; }
 .cp-cout { flex: 1; min-width: 0; }
-.cp-bilan { text-align: right; }
+.cp-bilan { text-align: right; white-space: nowrap; }
 .cp-bilan-pct { font-size: 14px; line-height: 20px; height: 20px; font-weight: 600; display: flex; align-items: center;
   justify-content: flex-end; gap: 7px; }
 .cp-ecart { font-weight: 500; font-size: 12px; color: var(--success-fonce); background: var(--success-light);
@@ -5252,7 +5254,7 @@ button.cp-seg-item { cursor: pointer; }
    a tranché — « vert = c'est bien, ça passe » — et l'unité `pt` distingue le contexte.
    Une variante vert/ambre a été montrée et écartée. */
 .cp-ecart--loin { color: var(--danger-fonce); background: var(--danger-light); }
-.cp-bilan-reste { font-size: 12px; line-height: 16px; color: var(--text-muted); }
+.cp-bilan-reste { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px; line-height: 18px; color: var(--text-muted); }
 
 .cp-exclu-ligne { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   background: var(--surface-alt); border-radius: var(--r-touche); padding: 10px 11px;
@@ -5285,12 +5287,11 @@ button.cp-seg-item { cursor: pointer; }
   .cp-versement { font-size: 16px; }
   .cp-corps { --cp-ecart: 12px; }
 }
-/* iPhone de 390-393 px et moins : « la part » s'efface, sinon la cible et le prix passent sur deux lignes (mesuré à 390). */
-@media (max-width: 400px) { .cp-la-part { display: none; } .cp-etape { column-gap: 8px; } }
+@media (max-width: 400px) { .cp-etape { column-gap: 8px; } }
 /* Un support = UNE ligne dès que la fenêtre est large (30/12/2026) : nom, champs, résultat. Les intitulés des champs ne
    s'écrivent que sur la première, qui se cale en bas. */
 @media (min-width: 641px) {
-  .cp-etape { grid-template-columns: minmax(0, 1fr) auto 128px; padding: 11px 0; }
+  .cp-etape { grid-template-columns: minmax(0, 1fr) auto 164px; padding: 11px 0; }
   .cp-achat { grid-column: 2; grid-row: 1; margin: 0; }
   .cp-parts { width: 72px; }
   .cp-cout { flex: none; width: 112px; }

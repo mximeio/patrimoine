@@ -271,7 +271,7 @@ function EtfsList({ data, onUpdate, onPersist, showToast }) {
     const e = (data.etfs || []).find(x => x.id === id);
     const hasBoth = e && (e.ticker || '').trim() && (e.label || '').trim();
     const nom = e ? supportName(e) + (hasBoth ? ` — ${e.label}` : '') : 'ce support';
-    if (!confirm(`Supprimer le support « ${nom} » ?\n\nSa cible de répartition et sa valorisation seront perdues.`)) return;
+    if (!confirm(`Supprimer le support « ${nom} » ?\n\nSa cible et sa valorisation seront perdues.`)) return;
     const cv = { ...data.currentValues }; delete cv[id];
     const newData = { ...data, etfs: (data.etfs || []).filter(e => e.id !== id), currentValues: cv };
     onUpdate(newData);
@@ -295,11 +295,13 @@ function EtfsList({ data, onUpdate, onPersist, showToast }) {
   return (
     <>
       {/* Maquette C' (fenReglagesEnv, 15/11/2026) : groupe gris, toute la ligne ouvre le support (chevron), nom complet
-          dessous, cible en gras ; le total des cibles est la dernière ligne du groupe. */}
+          dessous ; le total des cibles est la dernière ligne du groupe. */}
       <div className="supports-groupe">
         {etfs.map(e => {
           // Ligne 1 : le nom, écrit comme dans « Supports détenus » (bulle du nom complet au téléphone) ; ligne 2 : la part
-          // ACTUELLE, à lire face à la cible (30/12/2026 ; avant, le nom complet, coupé au téléphone).
+          // ACTUELLE puis la cible derrière sa mire, « 64.73 % ◎ 65.00 % » (02/01/2027, règle de l'utilisateur). Rien à droite que le
+          // crayon : il règle tout le support, pas seulement sa cible.
+          const aUneCible = e.target != null && e.target !== '';
           const pos = positions.find(x => x.id === e.id);
           const jamaisDetenu = !(pos && pos.current > 0) && !(data.operations || []).some(o => o.etf === e.id);
           return (
@@ -310,10 +312,12 @@ function EtfsList({ data, onUpdate, onPersist, showToast }) {
                   partout (piste A3, 26/11/2026). Ce n'est pas la pastille de COULEUR retirée le 15/11/2026. */}
               <PastilleSupport etf={e} />
               <span className="support-edit-name">
-                <span className="support-edit-l1"><NomSupportBulle etf={e} /></span>
-                <small className="support-edit-part num">{jamaisDetenu ? 'Pas encore détenu' : `Actuel : ${fmt(pos ? pos.weight : 0)} %`}</small>
+                <span className="support-edit-l1"><NomSupport etf={e} bulle /></span>
+                <small className="support-edit-part num">
+                  {jamaisDetenu ? 'Pas encore détenu' : fmtPct(pos ? pos.weight : 0, { signe: false })}
+                  {aUneCible && <>{' '}<InfoTip iconName="target" label="Cible" />{' '}{fmtPct(parseFloat(e.target) || 0, { signe: false })}</>}
+                </small>
               </span>
-              <span className="support-edit-cible num">{e.target != null && e.target !== '' ? `${fmt(e.target)} %` : ''}</span>
               <button type="button" className="tx-edit" onClick={() => setEditing(e)} title="Modifier" aria-label={`Modifier le support ${supportName(e)}`}><Icon name="pencil" size={13} /></button>
             </div>
           );
@@ -1227,11 +1231,11 @@ function DataActionsCard({ ctx }) {
   // ⚠️ Tout le chemin destructeur reste dans `importPatrimoineData`
   // (validation, filet « avant import », réécriture, charges) : il en a porté
   // une copie ici, intestable, supprimée le 31/07/2026. Ne pas la réintroduire.
-  const lancerImport = async () => {
+  const lancerImport = async (avecCharges) => {
     if (!enAttente) return;
     try {
       const résultat = await importPatrimoineData(ctx, enAttente.data, {
-        texteSource: enAttente.texteSource, sansPremierDialogue: true,
+        texteSource: enAttente.texteSource, sansPremierDialogue: true, avecCharges,
       });
       // false = annulé, différé, ou interrompu avec son propre message : ni
       // toast ni rechargement à faire, et rien n'a été écrit.
@@ -1251,7 +1255,7 @@ function DataActionsCard({ ctx }) {
 
   return (
     <div className="settings-card">
-      <h2>Export / Import<AideChamp>L'export inclut la répartition des charges si tu y as accès. À l'import, tes données sont remplacées ; les charges demandent une confirmation à part.</AideChamp></h2>
+      <h2>Export / Import<AideChamp>L'export inclut la répartition des charges si tu y as accès. À l'import, tes données sont remplacées ; les charges seulement si tu le choisis.</AideChamp></h2>
       <div className="settings-deux-b">
         <button className="btn btn-secondary" onClick={doExport}>
           <Icon name="download" size={14} /> Exporter (JSON)

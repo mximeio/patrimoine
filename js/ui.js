@@ -815,56 +815,6 @@ function Toast({ toast }) {
   return <div className={`toast ${toast.type === 'error' ? 'error' : toast.type === 'success' ? 'success' : ''}`}>{toast.message}</div>;
 }
 
-// Libellé secondaire d'un support : NOM COMPLET quand il y a la place, nom court
-// sur téléphone en portrait. La bascule est faite en CSS
-// (.support-name-full / .support-name-short, §9) : les DEUX sont rendus, la
-// media-query choisit. ⚠️ Motif né dans `SupportRow` — **ne pas en réinventer un
-// second**, c'est le défaut récurrent que décrit le §10.
-// ⚠️ Déplacé d'`investments.js` vers ce fichier le 10/08/2026 : il sert à QUATRE
-// endroits dans DEUX fichiers, dont la table des Réglages d'une enveloppe
-// (settings.js), qui l'avait oublié — relevé par l'utilisateur.
-// Les trois props d'apparence sont **optionnelles et rétrocompatibles** : sans
-// elles, le rendu est exactement celui des fenêtres de valorisation.
-// 🔴 DEPUIS LE 11/08/2026, LA RÈGLE VIENT DE `nomsDuSupport` (utils.js) — ne plus
-// recalculer `court`/`complet` ici ni ailleurs. Motif : ce calcul était refait à
-// la main dans `SupportRow`, dans la recherche et dans le sélecteur d'opération,
-// et il était FAUX sans ticker (le nom court était vide par construction, donc
-// le nom principal et le nom complet s'affichaient tous les deux). Relevé par
-// l'utilisateur.
-// ⚠️ Ce composant ne rend que le libellé SECONDAIRE. Sans ticker il n'y en a
-// plus : c'est `NomSupport` qui porte alors la bascule. Il rend donc `null`, et
-// c'est voulu — c'est exactement ce qui supprime le doublon.
-function LibelleSupport({ etf, className = 'maj-sup-court', prefixe = '', style }) {
-  const { secondaireLong, secondaireCourt } = nomsDuSupport(etf);
-  if (!secondaireLong) return null;
-  if (!secondaireCourt) return <span className={className} style={style}>{prefixe}{secondaireLong}</span>;
-  return (
-    <>
-      <span className={`${className} support-name-full`} style={style}>{prefixe}{secondaireLong}</span>
-      <span className={`${className} support-name-short`} style={style}>{prefixe}{secondaireCourt}</span>
-    </>
-  );
-}
-
-// Nom PRINCIPAL d'un support — celui qui identifie la ligne.
-// Avec un ticker, c'est lui et il ne bascule pas. Sans ticker, c'est le nom qui
-// bascule : complet sur desktop et sur téléphone en PAYSAGE, court en portrait
-// (mêmes classes que le libellé secondaire, donc même media-query — §9).
-// ⚠️ `Balise` est une prop parce que les appelants n'ont pas le même besoin
-// sémantique : les fenêtres de valorisation veulent un `<b>` (leur CSS cible
-// `.maj-sup-lbl b`), la table des Réglages et `SupportRow` veulent du texte nu
-// dans un conteneur qui porte déjà sa graisse.
-function NomSupport({ etf, Balise = 'span', className = '', style }) {
-  const { principal, principalCourt } = nomsDuSupport(etf);
-  if (!principalCourt) return <Balise className={className} style={style}>{principal}</Balise>;
-  return (
-    <>
-      <Balise className={`${className} support-name-full`} style={style}>{principal}</Balise>
-      <Balise className={`${className} support-name-short`} style={style}>{principalCourt}</Balise>
-    </>
-  );
-}
-
 // La pastille d'initiales d'un support, au vert de la rubrique : une seule écriture pour la page, les « Réglages » et les trois
 // fenêtres de saisie (30/12/2026). Décorative : le code est écrit à côté.
 function PastilleSupport({ etf }) {
@@ -875,64 +825,44 @@ function PastilleSupport({ etf }) {
   );
 }
 
-// Le nom d'un support sur UNE ligne (« WPEA — MSCI World »), avec sa BULLE en portrait téléphone : partagé par la ligne de
-// « Supports détenus » (`SupportRow`) et par les « Réglages » d'une enveloppe (30/12/2026, demande de l'utilisateur).
-// v593 : nom complet (nom exact) si la place le permet, nom court sinon —
-// décidé en CSS (media-query) : desktop + paysage = complet ; portrait = court.
-// 🔴 LE CALCUL A ÉTÉ RETIRÉ D'ICI le 11/08/2026 : c'était la troisième copie de
-// la même règle (avec `LibelleSupport` et la recherche), et elle était fausse
-// sans ticker — nom court ET nom complet s'affichaient tous les deux. La règle
-// vit désormais dans `nomsDuSupport` (utils.js), rendue par `NomSupport` et
-// `LibelleSupport`. ⚠️ Ne pas la réécrire à la main ici : c'est ce qui l'avait
-// fait diverger.
-// 26/10/2026 : en portrait téléphone, où seul le nom court tient, TOUCHER le nom
-// ouvre une bulle avec le nom complet (et ticker · ISIN). Le nom complet est pris
-// dans `nomsDuSupport`, jamais recalculé : c'est celui qu'afficherait le paysage.
-// Pas de bulle quand rien ne bascule (nom court = nom complet). La ligne ne
-// réagissait à aucun toucher : le geste est libre. Maquette Mockup-Portrait-Complet.
-// `children` : l'écriture du nom quand elle n'est pas celle de la liste (deux lignes dans « Mettre à jour les valeurs », nom en
-// gras à l'étape 1 de « Calculer un versement ») ; la bulle, elle, est la même partout.
-// Fenêtres de saisie, en portrait téléphone (30/12/2026, règle de l'utilisateur) : le code, son nom court DESSOUS. Quand l'écart de la
-// ligne lui prend sa place, le nom se COUPE par « … » (CSS). ⚠️ Ne pas le masquer (essayé en v1391) : le code descendait de 9 px et le
-// pointillé sautait du nom au code, pendant la frappe.
-function NomsEnSaisie({ etf }) {
-  const noms = nomsDuSupport(etf);
-  const court = noms.secondaireCourt || noms.secondaireLong;
+// Les deux prix d'une part (`prixParPart`, compute.js), dans la bulle du nombre de parts (`BulleParts`), à toutes les largeurs :
+// le nom garde la sienne, pour le nom complet et l'ISIN (02/01/2027). Vide quand l'app ne connaît aucun prix.
+const lignesPrixPart = (prix) => !prix ? [] : [["Prix de revient d'une part", prix.revient], ["Valeur d'une part", prix.valeur]].filter((l) => l[1]);
+function BulleParts({ prix, children }) {
+  const lignes = lignesPrixPart(prix);
+  if (lignes.length === 0) return children;
   return (
-    <>
-      <NomSupport etf={etf} Balise="b" />
-      {court && <span className="support-nom-court">{court}</span>}
-    </>
-  );
-}
-// `enSaisie` : l'écriture des fenêtres de saisie (`NomsEnSaisie`). ⚠️ La bulle existe alors dès qu'il y a un libellé, même s'il n'a
-// pas de forme courte : sans elle, il ne se lirait plus en entier une fois coupé.
-function NomSupportBulle({ etf, className = '', children = null, enSaisie = false }) {
-  const compact = useEcranCompact();
-  const noms = nomsDuSupport(etf);
-  const nomComplet = (noms.secondaireCourt || enSaisie) && noms.secondaireLong ? noms.secondaireLong : (noms.principalCourt ? noms.principal : '');
-  const reperes = [etf.ticker, etf.isin].map((x) => (x || '').trim()).filter(Boolean).join(' · ');
-  const nomEtLibelle = compact && enSaisie ? <NomsEnSaisie etf={etf} /> : children || (
-    <>
-      <NomSupport etf={etf} />
-      <LibelleSupport etf={etf} className="" prefixe=" — "
-        style={{ fontWeight: 400, color: COLORS.muted, fontSize: 12 }} />
-    </>
-  );
-  if (!compact || !nomComplet) return nomEtLibelle;
-  return (
-    <InfoTip className={`support-nom-tip ${className}`} popClassName="infotip-pop--wrap" label={nomComplet}
-      content={<>{nomComplet}{reperes && <span className="infotip-sous">{reperes}</span>}</>}>
-      {nomEtLibelle}
+    <InfoTip className="support-nom-tip" popClassName="infotip-pop--wrap" label={[children, ...lignes.map(([nom, v]) => `${nom} : ${fmt(v)} €`)].join(', ')}
+      content={<span className="infotip-prix">{lignes.map(([nom, v]) => <span key={nom}><span>{nom}</span><b className="num">{fmt(v)} €</b></span>)}</span>}>
+      {children}
     </InfoTip>
   );
 }
-
-// La condition, écrite UNE fois : `ecranCompact()` et `useEcranCompact()` la
-// partagent, et elle doit rester identique à la media-query de
-// `.support-name-short` (§9) — sinon le JS et le CSS basculent à des largeurs
-// différentes, ce qui est le défaut que ce projet a déjà payé ailleurs.
-const REQUETE_COMPACT = '(max-width: 640px) and (orientation: portrait)';
+// Le nom d'un support, la SEULE écriture de l'app (02/01/2027, règle de l'utilisateur) : « WPEA — MSCI World » sur une ligne, toujours le
+// nom court s'il y en a un (le complet sinon), à toutes les largeurs, coupé par « … » si la place manque. Les textes viennent de
+// `nomSupportCourt` (utils.js).
+// `bulle` : les « Réglages » d'une enveloppe seulement. Le nom complet, puis « ticker · ISIN », à toutes les largeurs ; pointillé sous le
+// libellé gris (sous le nom sans libellé). Pas de bulle quand elle répéterait le nom affiché.
+// `enSaisie` : les fenêtres de saisie, dont la CSS met en forme un `<b>`.
+function NomSupport({ etf, enSaisie = false, bulle = false }) {
+  const { nom, libelle, complet } = nomSupportCourt(etf);
+  const Nom = enSaisie ? 'b' : 'span';
+  const texte = (
+    <>
+      <Nom>{nom}</Nom>
+      {libelle && <span style={{ fontWeight: 400, color: COLORS.muted, fontSize: 12 }}> — <span className="support-lib">{libelle}</span></span>}
+    </>
+  );
+  if (enSaisie) return <span className="nom-saisie">{texte}</span>;
+  if (!bulle || !complet) return texte;
+  const reperes = [etf.ticker, etf.isin].map((x) => (x || '').trim()).filter(Boolean).join(' · ');
+  return (
+    <InfoTip className={`support-nom-tip${libelle ? ' support-nom-tip--lib' : ''}`} popClassName="infotip-pop--wrap" label={complet}
+      content={<>{complet}{reperes && <span className="infotip-sous">{reperes}</span>}</>}>
+      {texte}
+    </InfoTip>
+  );
+}
 
 // Sélection du contenu au focus : un champ pré-rempli se REMPLACE d'une frappe
 // au lieu de s'éditer caractère par caractère. Sur les fenêtres de valorisation
@@ -951,51 +881,11 @@ const selectionnerAuFocus = (ev) => {
   setTimeout(() => { try { el.select(); } catch (_) { /* champ qui refuse select() */ } }, 0);
 };
 
-// Sommes-nous sur l'écran étroit où les libellés basculent sur leur version
-// courte ? Donc téléphone en PORTRAIT seulement : en paysage, on lit comme sur
-// desktop.
-// ⚠️ Lu À LA DEMANDE, sans abonnement — motif employé par `InfoTip` pour
-// `(hover: hover)`. Convient à ce qui est relu à chaque rendu ; pour un contenu
-// qui doit SUIVRE la rotation, prendre `useEcranCompact()` juste en dessous.
-const ecranCompact = () => !!(window.matchMedia
-  && window.matchMedia(REQUETE_COMPACT).matches);
-
-// Le même booléen, mais RÉACTIF : le composant se re-rend quand l'appareil
-// tourne. C'est le PREMIER `matchMedia` abonné du projet.
-// 🔴 POURQUOI IL EXISTE : la lecture à la demande a été prise en défaut sur
-// iPhone (utilisateur, 11/08/2026) — ouvrir « Nouvelle opération » en portrait,
-// tourner en paysage, et la liste déroulante des supports GARDE son libellé
-// court, faute de rendu. Ce que la CSS fait toute seule partout ailleurs, un
-// `<option>` ne peut pas le faire : son contenu est du texte brut.
-// ⚠️ L'état est un BOOLÉEN, jamais un objet : le §10 rappelle qu'un objet neuf
-// posé en state depuis un effet ne peut pas court-circuiter le rendu et boucle
-// (React #185, écran blanc). Un booléen converge.
-// ⚠️ La relecture au montage n'est pas superflue : l'orientation peut avoir
-// changé entre le premier rendu et la pose de l'abonnement.
-// ⚠️ `addListener` est le repli des Safari < 14, où `addEventListener` n'existe
-// pas sur une MediaQueryList.
-function useEcranCompact() {
-  const [compact, setCompact] = useState(() => ecranCompact());
-  useEffect(() => {
-    if (!window.matchMedia) return undefined;
-    const mq = window.matchMedia(REQUETE_COMPACT);
-    const onChange = () => setCompact(mq.matches);
-    onChange();
-    if (mq.addEventListener) {
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
-    }
-    mq.addListener(onChange);
-    return () => mq.removeListener(onChange);
-  }, []);
-  return compact;
-}
-
 // Un graphique (Recharts) REDESSINÉ à chaque passage portrait ↔ paysage : au doigt, l'infobulle ouverte d'un toucher reste
 // affichée, à la position calculée pour l'ANCIENNE largeur — revenue en portrait, elle sortait de l'écran et poussait toute la
 // page sur le côté (relevé sur iPhone le 15/11/2026). Changer la clé remonte le graphique : l'infobulle se ferme.
 // Déclencheur : la LARGEUR de la fenêtre (événement `resize`), que toute rotation change — et que le défilement d'iOS (barre
-// d'adresse qui se replie) ne change pas : il ne touche que la hauteur. Ce n'est pas un second `matchMedia` abonné (§10).
+// d'adresse qui se replie) ne change pas : il ne touche que la hauteur.
 function RedessinARotation({ children }) {
   const [largeur, setLargeur] = useState(() => window.innerWidth);
   useEffect(() => {
@@ -1040,16 +930,10 @@ function useEnteteSousPage(ctx, nom, onBack) {
   }, [poser, nom]);
 }
 
-// Le nom d'un support en UNE chaîne, pour les contextes qui ne peuvent PAS
-// basculer en CSS : les `<option>` d'une liste déroulante (leur contenu est du
-// texte brut — les spans y sont ignorés) et les textes de dialogue.
-// ⚠️ `compact` est un PARAMÈTRE et non une lecture interne : la fonction reste
-// pure, donc testable. C'est l'appelant qui décide, avec `ecranCompact()`.
-function nomSupportUneLigne(etf, compact = false) {
-  const n = nomsDuSupport(etf);
-  const principal = compact ? (n.principalCourt || n.principal) : n.principal;
-  const secondaire = compact ? (n.secondaireCourt || n.secondaireLong) : n.secondaireLong;
-  return principal + (secondaire ? ` — ${secondaire}` : '');
+// Le nom d'un support en UNE chaîne : les `<option>` d'une liste déroulante (texte brut) et la recherche.
+function nomSupportUneLigne(etf) {
+  const { nom, libelle } = nomSupportCourt(etf);
+  return nom + (libelle ? ` — ${libelle}` : '');
 }
 
 // Le logo de l'app (21/10/2026) : le P en quatre parts, une par rubrique, blanc sur la tuile bleu nuit —

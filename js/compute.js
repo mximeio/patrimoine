@@ -531,6 +531,15 @@ function partsSupport(operations, etfId, jusquA) {
   }
   return { qty: qty === null ? null : Math.round(qty * DECIMALES_PARTS) / DECIMALES_PARTS, cost: r2(cost) };
 }
+// Ce qu'affiche la ligne d'un support détenu (02/01/2027) : ses parts, leur prix de revient moyen et la valeur d'une part.
+// `null` partout où l'app ne sait pas : parts inconnues, plus aucune part, rien payé (réceptions seules), pas de valeur.
+function prixParPart(operations, etfId, valeur) {
+  const { qty, cost } = partsSupport(operations, etfId);
+  if (!(qty > 0)) return { qty: null, revient: null, valeur: null };
+  const revient = cost > 0 ? cost / qty : null;
+  // Une seule part reçue : sa valeur est déjà le montant de la ligne.
+  return { qty, revient, valeur: Number(valeur) > 0 && (revient || qty !== 1) ? Number(valeur) / qty : null };
+}
 // Ce qu'ont coûté les parts vendues : la part du coût total qu'elles représentent. `null` = pas calculable.
 function coutPartsVendues(cost, detenues, vendues) {
   const d = Number(detenues) || 0, v = Number(vendues) || 0;

@@ -496,6 +496,7 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
             <SupportRow
               key={p.id}
               position={p}
+              prix={prixParPart(data.operations, p.id, p.current)}
               lastDate={data.currentValuesDate}
             />
           ))}
@@ -773,7 +774,10 @@ function PortfolioConfigureForm({ data, portfolioName, onSubmit, onDirtyChange, 
   );
 }
 
-function SupportRow({ position, lastDate }) {
+// `prix` (`prixParPart`, 02/01/2027, maquette « Patrimoine, afficher les parts ») : les parts prennent la place de la date, déjà
+// dans « Màj » juste au-dessus. Parts inconnues : la date reste. Le prix de revient et la valeur d'une part sont dans
+// la bulle des parts (`BulleParts`), le nom complet et l'ISIN dans celle du nom.
+function SupportRow({ position, lastDate, prix }) {
   const isUp = position.gain >= 0;
   const isDist = position.kind === 'distributing';
   // v592 : cible de répartition (optionnelle) → icône cible grise + bulle
@@ -790,7 +794,7 @@ function SupportRow({ position, lastDate }) {
       <PastilleSupport etf={position} />
       <div className="support-main">
         <div className="support-name">
-          <NomSupportBulle etf={position} />
+          <NomSupport etf={position} />
           {isDist && (
             <span className="kind-badge dist" style={{ marginLeft: 6 }}>Distribuant</span>
           )}
@@ -808,7 +812,9 @@ function SupportRow({ position, lastDate }) {
               Il n'y a plus AUCUN `toFixed(1)` dans le code. */}
           {fmtPct(position.weight, { signe: false })}
           {hasTarget && <>{' '}<InfoTip iconName="target" label={targetTip} /></>}
-          {lastDate ? ` · ${fmtDate(lastDate)}` : ''}
+          {prix.qty
+            ? <>{' · '}<BulleParts prix={prix}>{partsTxt(prix.qty)}</BulleParts></>
+            : (lastDate ? ` · ${fmtDate(lastDate)}` : '')}
           {isDist && position.dividendsReceived > 0 && (
             <span style={{ color: 'var(--info-fonce)', marginLeft: 6 }}>· +{fmt(position.dividendsReceived)} € de div.</span>
           )}
@@ -899,7 +905,7 @@ function OperationsJournal({ stats, onShowAll, onAdd, onEdit, onDelete }) {
 // Un nombre de parts : zéros coupés, six décimales au plus.
 const partsTxt = (q) => {
   const n = Math.round((Number(q) || 0) * DECIMALES_PARTS) / DECIMALES_PARTS;
-  return `${n} part${n >= 2 ? 's' : ''}`;
+  return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 6 }).format(n).replace(',', '.')} part${n >= 2 ? 's' : ''}`;
 };
 function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
   const today = todayIso();
@@ -918,7 +924,6 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
   const [etf, setEtf] = useState(initial?.etf || data.etfs[0]?.id || '');
   // Abonné, et pas lu à la demande : la liste déroulante plus bas doit suivre
   // la rotation de l'appareil (cf. le commentaire de son `<option>`).
-  const compact = useEcranCompact();
 
   // Détection de modification pour la confirmation de fermeture du Modal.
   // 🔴 OBLIGATOIRE dès qu'un formulaire porte un contrôle à CLIC : le champ
@@ -1187,20 +1192,10 @@ function AddOperationForm({ data, initial, onSubmit, onDelete, showToast }) {
         <div>
           <label className="label">Support<AideChamp>{opType === 'dividend' && 'Seuls les supports configurés comme distribuants apparaissent ici.'}</AideChamp></label>
           <select value={etf} onChange={e => setEtf(e.target.value)} className="input" required>
-            {/* 🔴 Le nom COMPLET après le tiret, plus le nom court — demande de
-                l'utilisateur du 11/08/2026 : c'est ici qu'on choisit un support,
-                donc ici qu'on veut l'identifier précisément.
-                ⚠️ Un `<option>` ne peut PAS basculer en CSS (son contenu est du
-                texte brut, les spans y sont ignorés) : la bascule se fait donc en
-                JS, par `useEcranCompact()`, sur la même condition que la
-                media-query. 🔴 Le hook ABONNÉ, et non `ecranCompact()` lu au
-                rendu : sans abonnement, tourner l'appareil la liste ouverte
-                laissait le libellé court (relevé sur iPhone le 11/08/2026).
-                Sans ticker, `nomSupportUneLigne` ne rend qu'UN nom : plus de
-                doublon « nom court — nom complet ». */}
+            {/* Le nom court, comme partout (02/01/2027) ; un `<option>` est du texte brut, d'où `nomSupportUneLigne`. */}
             {etfsForType.map(e => (
               <option key={e.id} value={e.id}>
-                {nomSupportUneLigne(e, compact)}{(e.kind || 'capitalizing') === 'distributing' ? ' (Dist.)' : ''}
+                {nomSupportUneLigne(e)}{(e.kind || 'capitalizing') === 'distributing' ? ' (Dist.)' : ''}
               </option>
             ))}
           </select>
@@ -1268,11 +1263,6 @@ function DeltaMontant({ valeur }) {
     </span>
   );
 }
-
-// `LibelleSupport` a DÉMÉNAGÉ dans `ui.js` le 10/08/2026 — il sert désormais à
-// QUATRE endroits, dans deux fichiers (§4 : ui.js = composants transverses).
-// Son propre commentaire disait « ne pas en réinventer un troisième » ; le laisser
-// ici aurait obligé settings.js à le dupliquer pour la table des Réglages.
 
 // ============================================================
 //  MISE À JOUR GROUPÉE DES VALORISATIONS (09/08/2026)
@@ -1477,14 +1467,11 @@ function UpdateAllValuesModal({ ctx, onClose }) {
                 {supportsParValeur(p.data).map(e => (
                   <div key={e.id} className="maj-sup">
                     <span className="maj-sup-lbl">
-                      {/* La pastille d'initiales (30/12/2026), puis le nom sur une ligne et le libellé DESSOUS ; en portrait
-                          téléphone, il se coupe par « … » quand l'écart prend sa place (`NomsEnSaisie`). */}
+                      {/* La pastille d'initiales (30/12/2026), puis le nom sur une ligne (`NomSupport`, 02/01/2027) :
+                          le même au téléphone et à l'ordinateur. */}
                       <PastilleSupport etf={e} />
                       <span className="maj-sup-t">
-                        <NomSupportBulle etf={e} enSaisie className="support-nom-tip--saisie">
-                          <NomSupport etf={e} Balise="b" />
-                          <LibelleSupport etf={e} />
-                        </NomSupportBulle>
+                        <NomSupport etf={e} enSaisie />
                       </span>
                       <DeltaMontant valeur={deltaDuSupport(p, e)} />
                     </span>
@@ -1570,10 +1557,7 @@ function UpdateValuesForm({ data, onSubmit, onDirtyChange, showToast }) {
             <span className="maj-sup-lbl">
               <PastilleSupport etf={e} />
               <span className="maj-sup-t">
-                <NomSupportBulle etf={e} enSaisie className="support-nom-tip--saisie">
-                  <NomSupport etf={e} Balise="b" />
-                  <LibelleSupport etf={e} />
-                </NomSupportBulle>
+                <NomSupport etf={e} enSaisie />
               </span>
               <DeltaMontant valeur={deltaDuSupportSeul(e)} />
             </span>
@@ -2143,13 +2127,10 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                             valeurs, le point n'y servait pas. L'étape 2 garde les siens. */}
                         <PastilleSupport etf={e} />
                         <span className="cp-lbl-t">
-                          <NomSupportBulle etf={e} enSaisie className="support-nom-tip--saisie">
-                            <NomSupport etf={e} Balise="b" />
-                            <LibelleSupport etf={e} className="cp-lbl-sec" prefixe=" — " />
-                          </NomSupportBulle>
+                          <NomSupport etf={e} enSaisie />
                         </span>
-                        {/* L'écart est revenu sur la ligne (30/12/2026, demande de l'utilisateur) : le code seul lui laisse la place à
-                            gauche du champ, dès 430 px de large. En dessous il couvrirait le code : caché en CSS, reste le total. */}
+                        {/* L'écart de la ligne (30/12/2026). En portrait téléphone il est masqué en CSS (02/01/2027) : avec deux champs, il
+                            coupait le nom de chaque support ; reste l'écart du total. */}
                         <DeltaMontant valeur={ecartSaisi(valeurs[e.id], (data.currentValues || {})[e.id])} />
                       </span>
                       <input type="text" inputMode="decimal" className="input num" placeholder="0.00"
@@ -2291,17 +2272,6 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                       <div className="cp-ident">
                       <div className="cp-nom">{supportName(e)}</div>
                       <div className="cp-sous">
-                      {/* 🔴 LA MIRE REMPLACE LE MOT « cible » (13/08/2026, proposition de l'utilisateur
-                          pour gagner de la place sur iPhone — appliqué aux DEUX plateformes).
-                          ⚠️ Ce qui a décidé le desktop : l'icône `target` est **déjà** le
-                          marqueur de cible de ce module — `SupportRow` la porte sur chaque
-                          support qui en a une. Garder le mot ici et l'icône là aurait fait
-                          deux représentations d'une même notion dans le même écran.
-                          ⚠️ Le `title` garde le mot accessible au survol : l'icône est
-                          parlante, mais elle n'est pas du texte. */}
-                      <span className="cp-cible" title="Cible de répartition">
-                        <Icon name="target" size={12} />{fmt(step.target)} % ·
-                      </span>
                       {/* 🔴 LE PRIX AFFICHÉ EST LE PRIX DÉDUIT dès qu'un montant est
                           forcé — « si je modifie le montant final, c'est que je viens
                           d'acheter, donc le prix se déduit : montant / quantité »
@@ -2317,7 +2287,7 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                           le prix déduit disparaît avec lui. */}
                       <span className="cp-prix-rappel">
                         {fmt(deduit ? step.prixDeduit : step.price)} € {deduit
-                          ? <span className="cp-prix-deduit">déduit</span> : <span className="cp-la-part">la part</span>}
+                          ? <span className="cp-prix-deduit">déduit</span> : 'la part'}
                       </span>
                       </div>
                       </div>
@@ -2326,11 +2296,16 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                         loin de ce qu'il décrit. Le rang « 1/3 » est retiré : l'ordre de la liste le dit. */}
                     <div className="cp-bilan">
                       <div className="cp-bilan-pct num">
-                        {fmt(step.pctAfter)} %
-                        {/* ⚠️ VERT au-dessus de la cible, AMBRE en dessous — ce
-                            n'est PAS la convention des montants signés de l'app
-                            (vert = hausse) : ici on ne juge pas une variation,
-                            on situe par rapport à une cible. */}
+                        {fmtPct(step.pctAfter, { signe: false })}
+                        {/* La cible derrière sa mire, à côté du résultat qu'elle juge (02/01/2027, règle de l'utilisateur) : même écriture
+                            et même bulle que dans les « Réglages ». L'écart reste dessous, près du reste : c'est son unité « pt » qui
+                            évite de lire son rouge ou son vert comme une baisse ou une hausse. Ne pas colorer le pourcentage. */}
+                        <span className="cp-cible">
+                          <InfoTip iconName="target" label="Cible" />{fmtPct(step.target, { signe: false })}
+                        </span>
+                      </div>
+                      <div className="cp-bilan-reste num">
+                        reste {fmt(step.leftAfter)} €
                         {/* 🔴 LA COULEUR JUGE LA DISTANCE, PLUS LE SENS (13/08/2026).
                             `ecartLoinDeLaCible` et son seuil vivent dans `compute.js`
                             — pas ici : une condition dans le JSX est hors couverture
@@ -2340,7 +2315,6 @@ function ContributionPlannerModal({ data, stats, onSubmit, onClose, showToast })
                           {step.gapPts >= 0 ? '+' : '−'}{fmt(Math.abs(step.gapPts))} pt
                         </span>
                       </div>
-                      <div className="cp-bilan-reste">reste {fmt(step.leftAfter)} €</div>
                     </div>
                     {/* À l'ordinateur, les intitulés ne s'écrivent que sur la première ligne (CSS) : d'où les `aria-label`. */}
                     <div className="cp-achat">

@@ -188,8 +188,8 @@ const supportName = (e) => {
 //
 // ⚠️ Les quatre champs sont rendus même vides : un appelant qui teste
 // `if (secondaireLong)` doit pouvoir le faire sans garde supplémentaire.
-// ⚠️ La bascule reste décidée par une MEDIA-QUERY (`.support-name-full` /
-// `.support-name-short`), pas par la place réelle — proxy assumé, cf. §10.
+// Depuis le 02/01/2027, plus de bascule : l'affichage prend toujours la forme courte
+// (`nomSupportCourt`, juste en dessous) ; la longue ne sert qu'à la bulle des « Réglages ».
 function nomsDuSupport(etf) {
   const e = etf || {};
   const t = (e.ticker || '').trim();
@@ -201,6 +201,14 @@ function nomsDuSupport(etf) {
   }
   return { principal: f || l || e.id || '?', principalCourt: (f && l) ? l : '',
     secondaireLong: '', secondaireCourt: '' };
+}
+// Ce que l'app affiche : le nom court s'il y en a un, le complet sinon. `complet` est vide quand il répéterait ce qui est affiché.
+function nomSupportCourt(etf) {
+  const n = nomsDuSupport(etf);
+  const nom = n.principalCourt || n.principal;
+  const libelle = n.secondaireCourt || n.secondaireLong;
+  const complet = n.secondaireLong || n.principal;
+  return { nom, libelle, complet: complet === (libelle || nom) ? '' : complet };
 }
 
 const fmtDate = (iso) => {

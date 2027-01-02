@@ -33,7 +33,7 @@
 //  ⇒ Règle : « sauvegarder » veut dire TOUT, « restaurer » remet TOUT.
 //    Coût mesuré : +5 Ko par sauvegarde (148 au lieu de 143).
 //  `writeSharedCharges` reste le seul endroit qui écrit ce document, sous
-//  double garde (accès membre + confirmation explicite).
+//  double garde (accès membre + interrupteur allumé, `avecCharges`).
 // ============================================================
 
 // 5 et non plus 10 — décision de l'utilisateur du 23/10/2026 : il fait ses comptes
@@ -61,14 +61,8 @@ const IMPORT_CONFIRM =
   "Cela REMPLACE intégralement tes données actuelles (compte courant, épargne, enveloppes, actifs physiques) par celles du fichier.\n\n" +
   "Une sauvegarde « avant import » de ton état actuel est créée automatiquement — tu pourras revenir en arrière.\n\n" +
   "Continuer ?";
-// `filet` = le nom de la sauvegarde de repli qui vient d'être posée
-// (« avant import » ou « avant restauration ») : le texte doit nommer
-// celle où l'utilisateur retrouvera SES charges, pas une autre.
-const CHARGES_CONFIRM = (filet) =>
-  "Ce fichier contient aussi la répartition des charges (partagée).\n\n" +
-  "Attention : la remplacer écrasera les charges pour les DEUX comptes.\n\n" +
-  `Tes charges actuelles ont été copiées dans la sauvegarde « ${filet} ».\n\n` +
-  "Remplacer la répartition des charges ?";
+// Les charges n'ont plus de question à part depuis le 02/01/2027 : c'est l'interrupteur « Remplacer aussi les
+// charges » de la fenêtre de comparaison, éteint par défaut (`avecCharges`).
 
 // ============================================================
 //  🔴 ATTENDRE UNE ÉCRITURE FIRESTORE — SANS ATTENDRE INDÉFINIMENT.
@@ -176,21 +170,22 @@ function readSharedChargesForBackup(ctx, data) {
 //  Double garde, dans cet ordre :
 //   1. accès membre — sans lui les règles Firestore rejettent l'écriture,
 //      ce qui casserait l'import au lieu de l'amputer ;
-//   2. confirmation explicite — ce document est commun aux DEUX comptes,
-//      il ne suit donc pas le « oui » donné pour les données perso.
+//   2. accord explicite — ce document est commun aux DEUX comptes, il ne
+//      suit donc pas le « oui » donné pour les données perso : l'appelant
+//      ne vient ici que si l'interrupteur de la fenêtre est allumé.
+//  Rend `false` si l'accès manque : rien n'est écrit, et c'est dit.
 //  `members` n'est JAMAIS renvoyé (les règles refusent sa modification) :
 //  déjà retiré à la lecture, retiré une seconde fois ici — la garde ne
 //  coûte rien et ce document verrouille l'accès des deux comptes.
 //  `charges` = le retour de `sharedChargesFrom` : on s'en sert pour dire
 //  le BON refus (cf. `reason`), pas un refus générique.
-async function writeSharedCharges(jointDuFichier, charges, ask, showToast, filet) {
+async function writeSharedCharges(jointDuFichier, charges, showToast) {
   if (!charges.access) {
     showToast(charges.reason === 'loading'
       ? "Charges non remplacées — pas encore chargées, réessaie dans un instant"
       : "Charges non remplacées — pas d'accès au document partagé", 'error');
     return false;
   }
-  if (!ask(CHARGES_CONFIRM(filet))) return false;
   const { id, members, updatedAt, ...jointData } = jointDuFichier;
   await Adapter.updateJoint(jointData);
   showToast('Charges remplacées', 'success');
@@ -797,9 +792,10 @@ const IMPORT_REPRISE_MAX_MS = 120000;
 
 //  Met le fichier de côté et recharge. Renvoie false si c'est impossible
 //  (quota dépassé) — l'appelant retombe alors sur le message d'échec.
-function differerImport(texteJson, showToast) {
+// `avecCharges` part avec le fichier : sans lui, le choix de l'utilisateur serait perdu au rechargement.
+function differerImport(texteJson, showToast, avecCharges = false) {
   try {
-    sessionStorage.setItem(IMPORT_EN_ATTENTE, JSON.stringify({ texte: texteJson, at: Date.now() }));
+    sessionStorage.setItem(IMPORT_EN_ATTENTE, JSON.stringify({ texte: texteJson, at: Date.now(), avecCharges: avecCharges === true }));
   } catch (e) {
     console.warn('Import non différable (stockage de session)', e);
     return false;
@@ -831,11 +827,13 @@ async function reprendreImportEnAttente(ctx) {
   try {
     // `dejaDiffere` : plus de report possible — au pire on affiche le message.
     // `sansPremierDialogue` : le consentement a été donné avant le rechargement,
-    // à moins de 2 minutes. Le dialogue des CHARGES, lui, est reposé : il porte
-    // sur un document partagé, il ne se délègue pas.
-    const fait = await importPatrimoineData(ctx, data, { dejaDiffere: true, sansPremierDialogue: true });
+    // à moins de 2 minutes, choix des charges compris.
+    const fait = await importPatrimoineData(ctx, data, {
+      dejaDiffere: true, sansPremierDialogue: true, avecCharges: dépôt.avecCharges === true,
+    });
     if (fait) {
-      ctx.showToast('Import complet réussi — rechargement…', 'success');
+      const partiel = fait === 'partiel';
+      ctx.showToast(partiel ? "Données importées — les charges n'ont pas pu être remplacées" : 'Import complet réussi — rechargement…', partiel ? 'error' : 'success');
       setTimeout(() => { window.location.reload(); }, 900);
     }
     return fait;
@@ -859,6 +857,9 @@ async function reprendreImportEnAttente(ctx) {
 //      le `catch` du filet étaient donc structurellement intestables —
 //      et c'est exactement ce que la revue de l'unification avait relevé
 //      sans en nommer la cause.
+//
+//  🔴 `io.avecCharges` : remplacer aussi les charges PARTAGÉES. Absent ou
+//  autre chose que `true` = on n'y touche pas.
 //
 //  `io.confirm` permet de piloter les dialogues depuis les tests. En
 //  production, il est absent et l'on retombe sur le `confirm` du
@@ -935,6 +936,7 @@ async function importPatrimoineData(ctx, data, io = {}) {
   //  Le filet abandonné arrivera peut-être plus tard, une fois la
   //  connexion revenue : une sauvegarde de plus, inoffensive.
   // ============================================================
+  let filetPose = false;
   try {
     const verdict = await ackOuDelai(Adapter.createBackup(user.uid, {
       type: 'pre-import', at: new Date().toISOString(),
@@ -945,7 +947,7 @@ async function importPatrimoineData(ctx, data, io = {}) {
       // `reprendreImportEnAttente`). Rien n'a été écrit — on peut donc
       // recharger sans risque et reprendre sur une page neuve.
       if (!io.dejaDiffere && io.texteSource
-          && differerImport(io.texteSource, showToast)) {
+          && differerImport(io.texteSource, showToast, io.avecCharges)) {
         return false;
       }
       // Report impossible, ou déjà tenté : on le dit, avec le SEUL conseil qui
@@ -955,6 +957,7 @@ async function importPatrimoineData(ctx, data, io = {}) {
         + "Ferme et rouvre l'application, puis réessaie.", 'error');
       return false;
     }
+    filetPose = true;
     await ackOuDelai(Adapter.pruneBackups(user.uid, BACKUP_KEEP), ackMs);
   } catch (e) {
     console.warn('Sauvegarde avant import non créée', e);
@@ -984,9 +987,11 @@ async function importPatrimoineData(ctx, data, io = {}) {
   // ⇒ On renvoie 'partiel' (valeur VRAIE, donc les appelants qui testent
   //   `if (!résultat)` continuent de fonctionner) pour que le message final
   //   dise la vérité : importé, mais charges non remplacées.
-  if (data.joint) {
+  if (data.joint && io.avecCharges === true) {
+    // Sans la sauvegarde « avant import », les charges des DEUX comptes seraient perdues pour de bon : on n'y touche pas.
+    if (!filetPose) return 'partiel';
     try {
-      await writeSharedCharges(data.joint, charges, ask, showToast, 'avant import');
+      if (!await writeSharedCharges(data.joint, charges, showToast)) return 'partiel';
     } catch (e) {
       console.error('Charges non remplacées', e);
       return 'partiel';
@@ -1394,10 +1399,13 @@ function ReplaceConfirmModal({ ctx, backup, payload: payloadImport, label, mode 
   const { user, showToast } = ctx;
   const [showDetail, setShowDetail] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [avecCharges, setAvecCharges] = React.useState(false); // éteint à chaque ouverture (02/01/2027)
 
   const estImport = mode === 'import';
   const payload = (estImport ? payloadImport : (backup && backup.payload)) || {};
   const check = validatePatrimoineData(payload);
+  // Sans accès au document partagé, pas d'interrupteur : il promettrait un remplacement refusé.
+  const accesCharges = readSharedChargesForBackup(ctx, payload);
 
   const current = React.useMemo(() => computeRubriqueTotals({
     profile: ctx.profile, checkingAccounts: ctx.checkingAccounts,
@@ -1500,9 +1508,9 @@ function ReplaceConfirmModal({ ctx, backup, payload: payloadImport, label, mode 
       // ⚠️ Même raison qu'à l'import : l'échec des charges ne doit pas faire
       // passer pour ratée une restauration réussie (cf. importPatrimoineData).
       let chargesOk = true;
-      if (payload.joint) {
+      if (payload.joint && avecCharges) {
         try {
-          await writeSharedCharges(payload.joint, charges, (m) => confirm(m), showToast, 'avant restauration');
+          chargesOk = await writeSharedCharges(payload.joint, charges, showToast);
         } catch (e) { console.error('Charges non restaurées', e); chargesOk = false; }
       }
       showToast(chargesOk
@@ -1523,7 +1531,7 @@ function ReplaceConfirmModal({ ctx, backup, payload: payloadImport, label, mode 
   const doImportConfirme = async () => {
     if (!check.ok || !onConfirm) return;
     setBusy(true);
-    try { await onConfirm(); } catch (_) { setBusy(false); }
+    try { await onConfirm(avecCharges); } catch (_) { setBusy(false); }
   };
 
   const euro = (v) => fmtNoDec(v) + ' €';
@@ -1544,7 +1552,7 @@ function ReplaceConfirmModal({ ctx, backup, payload: payloadImport, label, mode 
               fichier est mauvais. Vu sur capture iPhone le 05/08/2026. */}
           {check.ok && (changedCount > 0
             ? <> Comparaison avec ton état actuel — seules les rubriques « modifié » changent.</>
-            : <> Aucune différence avec ton état actuel : rien ne changera.</>)}
+            : <> Aucune différence avec ton état actuel{accesCharges.access ? ' dans ces rubriques.' : ' : rien ne changera.'}</>)}
         </p>
 
         {!check.ok ? (
@@ -1609,20 +1617,35 @@ function ReplaceConfirmModal({ ctx, backup, payload: payloadImport, label, mode 
               </button>
             )}
 
+            {accesCharges.access && (
+              <div className="settings-groupe rc-choix">
+                <ModuleToggleRow label="Remplacer aussi les charges"
+                  hint="Communes aux deux comptes"
+                  enabled={avecCharges} onChange={setAvecCharges} disabled={busy} />
+              </div>
+            )}
+            {accesCharges.access && avecCharges && (
+              <div className="rc-safe rc-charges attention">
+                <Icon name="info" size={15} />
+                <span>Les charges seront remplacées <b>pour les deux comptes</b>.</span>
+              </div>
+            )}
             <div className="rc-safe">
               <Icon name="check" size={15} />
-              <span>Une sauvegarde de ton état <b>actuel</b> est créée automatiquement juste avant — tu pourras revenir en arrière.</span>
+              <span>Une sauvegarde de ton état <b>actuel</b>{accesCharges.access ? ', charges comprises,' : ''} est créée automatiquement juste avant : tu pourras revenir en arrière.</span>
             </div>
-            {/* ⚠️ Les sauvegardes antérieures au 31/07/2026 — et toutes les
-                manuelles/auto d'avant ce jour — ne contiennent PAS les charges.
-                Le dire évite la surprise vécue par l'utilisateur : restaurer
-                sans que les charges reviennent, et sans aucun message. */}
-            <div className={`rc-safe rc-charges${payload.joint ? '' : ' absentes'}`}>
-              <Icon name={payload.joint ? 'check' : 'info'} size={15} />
-              <span>{payload.joint
-                ? <>{estImport ? 'Ce fichier' : 'Elle'} contient aussi la <b>répartition des charges</b> — une confirmation à part te sera demandée.</>
-                : <>{estImport ? 'Ce fichier ne contient' : 'Elle ne contient'} <b>pas</b> la répartition des charges : elles ne seront pas modifiées.</>}</span>
-            </div>
+            {/* ⚠️ Les sauvegardes antérieures au 31/07/2026 ne contiennent PAS les charges. Le dire évite la surprise vécue par
+                l'utilisateur : restaurer sans que les charges reviennent, et sans aucun message. */}
+            {!accesCharges.access && (
+              <div className="rc-safe rc-charges absentes">
+                <Icon name="info" size={15} />
+                <span>{!payload.joint
+                  ? <>{estImport ? 'Ce fichier' : 'Cette sauvegarde'} ne contient <b>pas</b> la répartition des charges : elles ne seront pas modifiées.</>
+                  : (accesCharges.reason === 'loading'
+                      ? <>Les charges ne sont pas encore chargées : elles ne seront pas modifiées.</>
+                      : <>Tu n'as pas accès à la répartition des charges : elles ne seront pas modifiées.</>)}</span>
+              </div>
+            )}
           </>
         )}
 

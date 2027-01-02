@@ -255,21 +255,11 @@ function collectSearchItems(ctx) {
       keywords: p.name,
     });
     for (const e of (p.data?.etfs || [])) {
-      // v609 : titre court par défaut ; variante « nom complet » affichée si la
-      // place le permet (desktop + paysage), comme sur les lignes de support.
-      // 🔴 LE CALCUL VIENT DE `nomsDuSupport` DEPUIS LE 11/08/2026 : il était
-      // refait ici à la main — troisième copie de la même règle — et faux sans
-      // ticker, où `titleFull` produisait « nom court — nom complet », soit deux
-      // fois presque la même chose. Ne pas le réécrire à la main.
-      // ⚠️ `titleFull` reste `null` quand les deux formes coïncident : sans ça, la
-      // fenêtre rendrait deux titres identiques dont un masqué pour rien.
-      const titreCourt = nomSupportUneLigne(e, true);
-      const titreLong = nomSupportUneLigne(e, false);
+      // Le nom court, comme partout (02/01/2027) ; le nom complet et l'ISIN restent cherchés par `keywords`.
       const kindLbl = (e.kind || 'capitalizing') === 'distributing' ? 'Distribuant' : 'Capitalisant';
       items.push({
         module: 'investments',
-        title: titreCourt,
-        titleFull: titreLong !== titreCourt ? titreLong : null,
+        title: nomSupportUneLigne(e),
         sub: `${p.name || 'Enveloppe'} · ${kindLbl}`,
         amount: p.data?.currentValues?.[e.id] || 0,
         // Phase 2 : ouvre la sous-page du portefeuille et flashe le support.
@@ -1119,12 +1109,7 @@ function SearchModal({ ctx, onClose, onNavigate }) {
                         <div className="search-result-main">
                           <div className="search-result-title">
                             <span className="search-result-title-text">
-                              {item.titleFull
-                                ? (<>
-                                    <span className="support-name-full">{highlightMatch(item.titleFull, query)}</span>
-                                    <span className="support-name-short">{highlightMatch(item.title, query)}</span>
-                                  </>)
-                                : highlightMatch(item.title, query)}
+                              {highlightMatch(item.title, query)}
                             </span>
                             {/* Pas de marqueur "exact" : le montant est déjà affiché
                                 à droite de la ligne, donc la pastille n'apprenait
