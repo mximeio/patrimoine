@@ -157,9 +157,8 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
   return (
     <div className="vue-rub">
       {/* HERO */}
-      {/* Comme la maquette C' (cartes2.html) : le pied porte Plus-value et Versé ; les dividendes
-                montent dans la pastille du pourcentage (« +13.37 % · +1.65 € de div. »), seulement s'il y en a. Le
-                « dont … de div. » du portrait (26/10/2026) est retiré : le pied ne passe jamais à la ligne. */}
+      {/* Comme la maquette C' (cartes2.html) : le pied porte Plus-value et Versé. Les dividendes, compris dans la
+                plus-value, se lisent en la touchant, par année (02/01/2027, `casePlusValue`) ; la pastille ne porte que le pourcentage. */}
       {/* DEUX CHIFFRES (30/12/2026, décision de l'utilisateur) : Plus-value et VERSÉ, la somme mise de sa poche (celle du plafond du
           PEA). « Investi » et « Non investi » s'affichent en touchant « Versé », ici comme sur la page d'une enveloppe.
           ⚠️ Versé ≠ Investi + Non investi dès qu'il y a un dividende, une vente avec gain ou un retrait (cf. compute.js) : ne pas
@@ -167,7 +166,7 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
       <div className="colle">
       <CarteDeTete
         module="investments" libelle="Valeur totale" montant={consolidated.totalValue}
-        droite={<>{consolidated.totalPurchased > 0 && <span className="ct-pill">{fmtPct(consolidated.totalGainPct)}{consolidated.hasDistributing && consolidated.totalDividends > 0 && <span className="ct-pill-div">{'\u00a0· +'}{fmt(consolidated.totalDividends)} € de div.</span>}</span>}<Dropdown trigger={<button className="btn-icon hero-kebab" aria-label="Actions">⋯</button>}>
+        droite={<>{consolidated.totalPurchased > 0 && <span className="ct-pill">{fmtPct(consolidated.totalGainPct)}</span>}<Dropdown trigger={<button className="btn-icon hero-kebab" aria-label="Actions">⋯</button>}>
               <button className="dropdown-item" onClick={() => setMajGroupee(true)}>
                 <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="refresh" size={14} /></span>
                 Mettre à jour les valeurs
@@ -179,10 +178,8 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
               </button>
             </Dropdown></>}
         pied={[
-          { label: 'Plus-value', value: `${positive ? '+' : ''}${fmt(consolidated.totalGain)} €` },
-          { label: 'Versé', value: `${fmt(consolidated.totalDeposited)} €`, souligne: true,
-            bulle: <>Investi : {fmt(consolidated.totalInvested)} €<br />Non investi : {fmt(consolidated.cashRemaining)} €</>,
-            bulleLue: `Investi : ${fmt(consolidated.totalInvested)} €, non investi : ${fmt(consolidated.cashRemaining)} €` },
+          casePlusValue(consolidated, portfolios.flatMap(p => p.data?.operations || [])),
+          { label: 'Versé', value: `${fmt(consolidated.totalDeposited)} €`, ...bulleDeCase([['Investi', `${fmt(consolidated.totalInvested)} €`], ['Non investi', `${fmt(consolidated.cashRemaining)} €`]]) },
         ]}
       />
 
@@ -258,6 +255,25 @@ function PortfoliosConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, on
       {majGroupee && <UpdateAllValuesModal ctx={ctx} onClose={() => setMajGroupee(false)} />}
     </div>
   );
+}
+
+// La case « Plus-value » des deux cartes de tête. Sa bulle dit d'où vient le montant (02/01/2027) : les parts détenues, les ventes,
+// les dividendes. 🔴 Les lignes font TOUJOURS le total affiché, au centime : les parts prennent le reste de l'arrondi. Dividendes :
+// l'année dans l'intitulé s'ils sont tous de la même, sinon le total puis « dont » la dernière (`montantParAnnee`). Une seule
+// origine : pas de bulle, elle répéterait la carte.
+function casePlusValue(stats, operations) {
+  const signe = (n) => `${n >= 0 ? '+' : ''}${fmt(n)} €`;
+  const d = montantParAnnee(operations.filter(o => o && o.type === 'dividend'));
+  const ventes = r2(stats.gainRealized || 0);
+  const parts = r2(r2(stats.totalGain) - ventes - d.total);
+  const plusieursAns = d.annee && d.montant !== d.total;
+  const lignes = [
+    parts !== 0 && ['Parts détenues', signe(parts)],
+    ventes !== 0 && ['Ventes', signe(ventes)],
+    d.total > 0 && [d.annee && !plusieursAns ? `Dividendes ${d.annee}` : 'Dividendes', signe(d.total)],
+    plusieursAns && [`dont ${d.annee}`, signe(d.montant)],
+  ].filter(Boolean);
+  return { label: 'Plus-value', value: signe(stats.totalGain), ...(lignes.length > 1 ? bulleDeCase(lignes) : {}) };
 }
 
 function PortfolioListRow({ portfolio, colorIndex, total, onClick }) {
@@ -436,12 +452,11 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
               ⚠️ Ne pas citer ici les libellés des autres écrans : une première
               version de ce commentaire les énumérait, et ils ont changé le jour
               même. Le CHANGELOG porte le tableau complet. */}
-      {/* Même « dont … de div. » que la vue Investissements (motif écrit là-bas). */}
       {/* Deux chiffres, comme la vue Investissements (motif écrit là-bas) ; « Investi » et « Non investi » en touchant « Versé ». */}
       <div className="colle">
       <CarteDeTete
         module="investments" libelle="Valeur" montant={stats.totalValue}
-        droite={<>{stats.totalPurchased > 0 && <span className="ct-pill">{fmtPct(stats.totalGainPct)}{stats.hasDistributing && stats.totalDividends > 0 && <span className="ct-pill-div">{'\u00a0· +'}{fmt(stats.totalDividends)} € de div.</span>}</span>}<Dropdown trigger={<button className="btn-icon hero-kebab" aria-label="Actions">⋯</button>}>
+        droite={<>{stats.totalPurchased > 0 && <span className="ct-pill">{fmtPct(stats.totalGainPct)}</span>}<Dropdown trigger={<button className="btn-icon hero-kebab" aria-label="Actions">⋯</button>}>
               {/* « Nouvelle opération » retirée du menu (DEV v1298) : le bouton d'en-tête et le « + » de la barre la portent. */}
               <button className="dropdown-item" onClick={() => setModal('values')}>
                 <span style={{ color: COLORS.accent, display: 'inline-flex' }}><Icon name="refresh" size={14} /></span>
@@ -464,10 +479,8 @@ function PortfolioDetailView({ ctx, portfolio, onBack }) {
               </button>
             </Dropdown></>}
         pied={[
-          { label: 'Plus-value', value: `${positive ? '+' : ''}${fmt(stats.totalGain)} €` },
-          { label: 'Versé', value: `${fmt(stats.totalDeposited)} €`, souligne: true,
-            bulle: <>Investi : {fmt(stats.totalInvested)} €<br />Non investi : {fmt(stats.cashRemaining)} €</>,
-            bulleLue: `Investi : ${fmt(stats.totalInvested)} €, non investi : ${fmt(stats.cashRemaining)} €` },
+          casePlusValue(stats, stats.sortedOperations),
+          { label: 'Versé', value: `${fmt(stats.totalDeposited)} €`, ...bulleDeCase([['Investi', `${fmt(stats.totalInvested)} €`], ['Non investi', `${fmt(stats.cashRemaining)} €`]]) },
         ]}
       />
 
@@ -783,6 +796,7 @@ function SupportRow({ position, lastDate, prix }) {
   // v592 : cible de répartition (optionnelle) → icône cible grise + bulle
   // (survol desktop / tap mobile) affichant la cible et l'écart en points.
   const hasTarget = position.target != null && position.target !== '';
+  const div = montantParAnnee(position.dividendsList); // par année, comme la bulle de « Plus-value »
   const targetTip = hasTarget ? `Cible ${fmt(position.target)} %` : '';
   return (
     <div className="support-row" data-locate={`etf-${position.id}`}>
@@ -816,7 +830,7 @@ function SupportRow({ position, lastDate, prix }) {
             ? <>{' · '}<BulleParts prix={prix}>{partsTxt(prix.qty)}</BulleParts></>
             : (lastDate ? ` · ${fmtDate(lastDate)}` : '')}
           {isDist && position.dividendsReceived > 0 && (
-            <span style={{ color: 'var(--info-fonce)', marginLeft: 6 }}>· +{fmt(position.dividendsReceived)} € de div.</span>
+            <span style={{ color: 'var(--info-fonce)', marginLeft: 6 }}>· +{fmt(div.montant)} € de div.{div.annee ? ` ${div.annee}` : ''}</span>
           )}
         </div>
       </div>

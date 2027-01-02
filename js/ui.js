@@ -829,12 +829,18 @@ function PastilleSupport({ etf }) {
 // le nom garde la sienne, pour le nom complet et l'ISIN (02/01/2027). Vide quand l'app ne connaît aucun prix.
 // `unite` : « pièce » pour un actif physique (`prixParPiece`), « part » sinon.
 const lignesPrixPart = (prix, unite) => !prix ? [] : [[`Prix de revient d'une ${unite}`, prix.revient], [`Valeur d'une ${unite}`, prix.valeur]].filter((l) => l[1]);
+// Le contenu d'une bulle à lignes « intitulé … montant », alignés (parts, pièces, cases des cartes de tête) : [[intitulé, montant écrit]].
+function LignesBulle({ lignes }) {
+  return <span className="infotip-prix">{lignes.map(([nom, v]) => <span key={nom}><span>{nom}</span><b className="num">{v}</b></span>)}</span>;
+}
+// Les champs d'une case de carte de tête qui ouvre une telle bulle : pointillé, contenu, texte lu.
+const bulleDeCase = (lignes) => ({ souligne: true, bulle: <LignesBulle lignes={lignes} />, bulleLue: lignes.map(([nom, v]) => `${nom} : ${v}`).join(', ') });
 function BulleParts({ prix, unite = 'part', children }) {
   const lignes = lignesPrixPart(prix, unite);
   if (lignes.length === 0) return children;
   return (
     <InfoTip className="support-nom-tip" popClassName="infotip-pop--wrap" label={[children, ...lignes.map(([nom, v]) => `${nom} : ${fmt(v)} €`)].join(', ')}
-      content={<span className="infotip-prix">{lignes.map(([nom, v]) => <span key={nom}><span>{nom}</span><b className="num">{fmt(v)} €</b></span>)}</span>}>
+      content={<LignesBulle lignes={lignes.map(([nom, v]) => [nom, `${fmt(v)} €`])} />}>
       {children}
     </InfoTip>
   );

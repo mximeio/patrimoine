@@ -1815,7 +1815,7 @@ input[type="month"] {
 .carte-tete .ct-pill-btn { border: 0; background: rgba(255,255,255,0.16); cursor: pointer; color: inherit; font-family: inherit; font-size: 13px; font-weight: 600; gap: 5px; height: 32px; padding: 0 12px; } /* graisse 600, celle de la pastille du mois ; 32 px : la hauteur de la pastille du mois, sur téléphone comme sur ordinateur */
 .carte-tete .ct-pill-btn .proj-chev { color: rgba(255,255,255,0.7); }
 @media (max-width: 360px) { .carte-tete .ct-pill-lib { display: none; } }
-.ct-pill-lib, .ct-pill-div { font-weight: 500; } /* l'intitulé d'une pastille en 500, son chiffre en 600 (échelle typographique) */
+.ct-pill-lib { font-weight: 500; } /* l'intitulé d'une pastille en 500, son chiffre en 600 (échelle typographique) */
 /* Les deux pastilles fines sous la carte du compte courant : « Reste mois préc. » et « Tickets resto ». */
 .pastilles-cc { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin: -4px 0 16px; }
 /* Une seule pastille (actifs physiques, DEV v1316 : pas de cash, donc pas de « Versé ») : toute la largeur au téléphone,

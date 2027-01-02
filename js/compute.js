@@ -500,6 +500,25 @@ function computePortfolioStats(data) {
   };
 }
 
+// CE QUI SE REÇOIT SE COMPTE PAR ANNÉE (02/01/2027, règle de l'utilisateur) : intérêts et dividendes grossiraient sans fin, et
+// sans dire depuis quand. `annee` = la DERNIÈRE année où l'on a reçu quelque chose (jamais un 0.00 € de janvier), `precedente` =
+// celle d'avant où l'on a reçu quelque chose, `total` = depuis le début, opérations sans date comprises. L'année est celle de
+// l'opération. La plus-value, elle, reste comptée depuis l'achat : c'est son sens.
+function montantParAnnee(operations) {
+  const parAn = {};
+  let total = 0;
+  for (const o of operations || []) {
+    const m = Number(o && o.amount) || 0;
+    if (!m) continue;
+    total += m;
+    const an = /^(\d{4})-/.exec(o.date || '');
+    if (an) parAn[an[1]] = (parAn[an[1]] || 0) + m;
+  }
+  const ans = Object.keys(parAn).sort().reverse();
+  const un = (a) => a ? { annee: Number(a), montant: r2(parAn[a]) } : null;
+  return { ...(un(ans[0]) || { annee: null, montant: r2(total) }), precedente: un(ans[1]), total: r2(total) };
+}
+
 // ============================================================
 //  LES PARTS D'UN SUPPORT (30/12/2026) — combien on en détient, et ce qu'elles ont coûté
 // ============================================================

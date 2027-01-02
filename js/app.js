@@ -176,7 +176,7 @@ function squeletteValide(v) {
 // la page elle-même (`noterPageSquelette`), donc toujours ce qu'elle montre. Pure : tout champ douteux est écarté.
 const CHAMPS_PAGES = {
   checking: { lignes: 'n', tickets: 'b', masque: 'b', fige: 'b', mois: 'mois' },
-  savings: { lignes: 'n' },
+  savings: { lignes: 'n', annee: 'an' },
   investments: { lignes: 'n', alerte: 'b' },
   physical: { detenus: 'n', operations: 'n' },
 };
@@ -190,6 +190,7 @@ function pagesValides(p) {
     Object.entries(CHAMPS_PAGES[r]).forEach(([k, t]) => {
       const x = brut[k];
       if (t === 'n' && Number.isInteger(x) && x >= 0 && x <= 60) propre[k] = x;
+      if (t === 'an' && Number.isInteger(x) && x >= 2000 && x <= 2100) propre[k] = x;
       if (t === 'b' && typeof x === 'boolean') propre[k] = x;
       if (t === 'mois' && typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x)) propre[k] = x;
     });

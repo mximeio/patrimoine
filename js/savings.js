@@ -12,6 +12,16 @@ function derniereOperation(livrets) {
   return d ? fmtDateNumeric(d) : '—';
 }
 
+// La case « Intérêts » des deux cartes de tête (02/01/2027) : ceux de la dernière année où l'on en a reçu, l'année écrite ; en la
+// touchant, l'année d'avant et le total depuis le début (`montantParAnnee`).
+const libelleInterets = (annee) => annee ? `Intérêts ${annee}` : 'Intérêts perçus';
+function caseInterets(livrets) {
+  const d = montantParAnnee(livrets.flatMap(l => l.operations || []).filter(o => o && o.type === 'interest'));
+  const c = { label: libelleInterets(d.annee), value: `+${fmt(d.montant)} €` };
+  if (!d.annee) return c;
+  return { ...c, ...bulleDeCase([d.precedente && [`En ${d.precedente.annee}`, `+${fmt(d.precedente.montant)} €`], ['Depuis le début', `+${fmt(d.total)} €`]].filter(Boolean)) };
+}
+
 function SavingsView({ ctx }) {
   const { user, savings, showToast } = ctx;
   const [activeId, setActiveId] = useState(null);
@@ -112,11 +122,12 @@ function SavingsConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, onCre
   const [reglages, setReglages] = useState(false);
   const [editId, setEditId] = useState(null);
   const totalBalance = savings.reduce((s, a) => s + computeSavingsBalance(a), 0);
-  const totalInterest = savings.reduce((s, a) => s + computeSavingsStats(a).interets, 0);
+  const interets = caseInterets(savings);
+  const anneeInterets = montantParAnnee(savings.flatMap(l => l.operations || []).filter(o => o && o.type === 'interest')).annee;
   const tries = sortByNumber(savings, s => computeSavingsBalance(s));
   const enEdition = editId ? savings.find(s => s.id === editId) : null;
-  // Squelette de l'épargne (03/12/2026) : le nombre de livrets affichés (`noterPageSquelette`, app.js).
-  useEffect(() => { if (!ctx.profilProvisoire) noterPageSquelette('savings', { lignes: savings.length }); }, [savings.length, ctx.profilProvisoire]);
+  // Squelette de l'épargne (03/12/2026) : le nombre de livrets affichés et l'année des intérêts (`noterPageSquelette`, app.js).
+  useEffect(() => { if (!ctx.profilProvisoire) noterPageSquelette('savings', { lignes: savings.length, annee: anneeInterets }); }, [savings.length, anneeInterets, ctx.profilProvisoire]);
 
   return (
     <div className="vue-rub">
@@ -131,7 +142,7 @@ function SavingsConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, onCre
               </button>
             </Dropdown>}
         pied={[
-          { label: 'Intérêts perçus', value: `+${fmt(totalInterest)} €` },
+          interets,
           // À la place de « Nombre de comptes » (30/12/2026), déjà écrit en tête de la liste juste dessous.
           { label: 'Dernière opération', court: 'Dernière op.', value: derniereOperation(savings) },
         ]}
@@ -356,7 +367,7 @@ function SavingsDetailView({ ctx, saving, onBack }) {
               </button>
             </Dropdown>}
         pied={[
-          { label: 'Intérêts perçus', value: `+${fmt(stats.interets)} €` },
+          caseInterets([saving]),
           // 2ᵉ cellule de la maquette C' (15/11/2026) : la date de la dernière opération datée du livret.
           { label: 'Dernière opération', court: 'Dernière op.', value: derniereOperation([saving]) },
         ]}
