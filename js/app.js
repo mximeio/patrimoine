@@ -1558,6 +1558,14 @@ function AppBar({ user, onSignOut, tabs, currentModule, onSelectModule, onOpenSe
 // Fixée en bas, jamais masquée, à taille constante en portrait (plus de
 // rétractation au défilement depuis le 16/11/2026 ; compacte en paysage).
 // Affichée uniquement sur mobile (CSS).
+// LA BARRE NE SE CACHE QUE PENDANT UNE SAISIE (02/01/2027, relevé de l'utilisateur sur iPhone, DEV et PROD) : après « Mettre à jour »,
+// elle disparaissait et ne revenait pas, même après avoir ouvert puis fermé le clavier. Elle se fiait à la seule hauteur visible, que
+// l'iPhone peut donner fausse, et durablement. 🔴 Une hauteur courte SANS champ en cours de saisie ne la cache donc plus jamais : on laisse
+// au clavier le temps de descendre (« attendre », une fois), puis on la montre quoi que dise la hauteur.
+const decisionBarre = ({ courte, saisie, dejaAttendu }) => !courte ? 'montrer' : saisie ? 'cacher' : dejaAttendu ? 'montrer' : 'attendre';
+// Un champ où l'on ÉCRIT a-t-il le focus ? (ni lecture seule, ni case, ni bouton : ils n'ouvrent pas le clavier)
+const saisieEnCours = (a) => !!a && !a.readOnly && !a.disabled && (a.tagName === 'TEXTAREA' || a.isContentEditable === true
+  || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|file|range|color|image)$/.test(a.type || 'text')));
 function MobileTabBar({ tabs, current, onSelect, onMore, onNouvelle, avecPlus = true, avecPlusPour, libellePlus = 'Nouvelle opération', online = true, cacheOk = true }) {
   const wrapRef = useRef(null);
   const barRef = useRef(null);
@@ -1577,15 +1585,19 @@ function MobileTabBar({ tabs, current, onSelect, onMore, onNouvelle, avecPlus = 
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    let t = null;
-    const onVvResize = () => {
-      clearTimeout(t);
-      t = setTimeout(() => {
+    let t = null, dejaAttendu = false;
+    const programmer = (ms) => { clearTimeout(t); t = setTimeout(evaluer, ms); };
+    const onVvResize = () => { dejaAttendu = false; programmer(80); };
+    const evaluer = () => {
         const el = wrapRef.current;
         if (!el) return;
-        const keyboardOpen = vv.height < window.innerHeight - 120;
-        el.style.visibility = keyboardOpen ? 'hidden' : '';
-        if (!keyboardOpen) {
+        const decision = decisionBarre({ courte: vv.height < window.innerHeight - 120, saisie: saisieEnCours(document.activeElement), dejaAttendu });
+        dejaAttendu = decision === 'attendre';
+        if (decision === 'attendre') { programmer(400); return; }
+        el.style.visibility = decision === 'cacher' ? 'hidden' : '';
+        // Cachée, on revérifie jusqu'à ce qu'elle revienne : un champ retiré de la page peut perdre le focus sans prévenir.
+        if (decision === 'cacher') programmer(500);
+        else {
           // 1. Nudge de SCROLL : force WebKit à restaurer le layout
           //    viewport que le clavier laisse parfois rétréci (sinon les
           //    éléments fixed du bas restent calés « au milieu »).
@@ -1597,7 +1609,6 @@ function MobileTabBar({ tabs, current, onSelect, onMore, onNouvelle, avecPlus = 
           void el.offsetHeight; // force le reflow
           el.style.display = '';
         }
-      }, 80);
     };
     vv.addEventListener('resize', onVvResize);
     return () => { clearTimeout(t); vv.removeEventListener('resize', onVvResize); };
