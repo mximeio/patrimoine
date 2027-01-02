@@ -6,12 +6,6 @@
 //  Le solde est calculé : initialBalance + somme(in + interest) − somme(out).
 // ============================================================
 
-// La date de la dernière opération datée, d'un livret ou de tous ; « — » s'il n'y en a pas.
-function derniereOperation(livrets) {
-  const d = livrets.flatMap(l => (l.operations || []).map(o => o.date)).filter(Boolean).sort().pop();
-  return d ? fmtDateNumeric(d) : '—';
-}
-
 // La case « Intérêts » des deux cartes de tête (02/01/2027) : ceux de la dernière année où l'on en a reçu, l'année écrite ; en la
 // touchant, l'année d'avant et le total depuis le début (`montantParAnnee`).
 const libelleInterets = (annee) => annee ? `Intérêts ${annee}` : 'Intérêts perçus';
@@ -141,11 +135,7 @@ function SavingsConsolidatedView({ ctx, onOpen, showCreate, setShowCreate, onCre
                 Réglages
               </button>
             </Dropdown>}
-        pied={[
-          interets,
-          // À la place de « Nombre de comptes » (30/12/2026), déjà écrit en tête de la liste juste dessous.
-          { label: 'Dernière opération', court: 'Dernière op.', value: derniereOperation(savings) },
-        ]}
+        pied={[interets]} /* la date de la dernière opération, retirée le 02/01/2027 : déjà dans la liste, dessous */
       />
       </div>
 
@@ -366,11 +356,7 @@ function SavingsDetailView({ ctx, saving, onBack }) {
                 Réglages
               </button>
             </Dropdown>}
-        pied={[
-          caseInterets([saving]),
-          // 2ᵉ cellule de la maquette C' (15/11/2026) : la date de la dernière opération datée du livret.
-          { label: 'Dernière opération', court: 'Dernière op.', value: derniereOperation([saving]) },
-        ]}
+        pied={[caseInterets([saving])]} /* la date de la dernière opération, retirée le 02/01/2027 : déjà dans la liste, dessous */
       />
       </div>
 

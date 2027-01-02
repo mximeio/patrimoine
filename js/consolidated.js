@@ -413,7 +413,7 @@ function RubriqueSquelette({ rubrique, page = {} }) {
     return enveloppe(<>
       <div className="colle">
         <CarteDeTete module="savings" libelle="Solde total" squelette droite={kebab}
-          pied={[{ label: libelleInterets(page.annee), value: barre('sq--clair sq-mt') }, { label: 'Dernière opération', court: 'Dernière op.', value: barre('sq--clair sq-mt') }]} />
+          pied={[{ label: libelleInterets(page.annee), value: barre('sq--clair sq-mt') }]} />
       </div>
       <div className="section-block">
         {entete('savings', 'piggy', "Mes comptes d'épargne")}
