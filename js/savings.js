@@ -18,7 +18,7 @@ const libelleInterets = (annee) => annee ? `Intérêts ${annee}` : 'Intérêts p
 function caseInterets(livrets) {
   const d = montantParAnnee(livrets.flatMap(l => l.operations || []).filter(o => o && o.type === 'interest'));
   const c = { label: libelleInterets(d.annee), value: `+${fmt(d.montant)} €` };
-  if (!d.annee) return c;
+  if (!d.annee || d.total === d.montant) return c; // une seule année : la bulle répéterait la carte
   return { ...c, ...bulleDeCase([d.precedente && [`En ${d.precedente.annee}`, `+${fmt(d.precedente.montant)} €`], ['Depuis le début', `+${fmt(d.total)} €`]].filter(Boolean)) };
 }
 
