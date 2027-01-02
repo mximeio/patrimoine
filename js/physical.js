@@ -13,7 +13,8 @@
 
 // Quantité lisible : entière quand elle l'est, jusqu'à trois décimales sinon (grammes d'un lingot).
 const fmtQte = (q) => String(Math.round((Number(q) || 0) * 1000) / 1000);
-// La ligne grise sous le nom d'un actif, la même sur la page et dans « Mettre à jour les prix » : « 4 × 615.00 € · 23/12/26 ».
+// La ligne grise sous le nom d'un actif dans « Mettre à jour les prix » : « 4 × 615.00 € · 23/12/26 ». La page, elle, écrit
+// « 100.00 % · 4 pièces », comme un support (02/01/2027).
 const detailActif = (a, qte) => `${fmtQte(qte)} × ${fmt(Number(a.unitCurrentPrice) || 0)} €${a.priceUpdatedAt ? ` · ${fmtDate(a.priceUpdatedAt)}` : ''}`;
 const piecesTxt = (q) => `${fmtQte(q)} pièce${(Number(q) || 0) > 1 ? 's' : ''}`;
 
@@ -185,7 +186,7 @@ function PhysicalView({ ctx }) {
         </div>
         <div>
           {sortByNumber(detenus, (x) => physicalCurrentValue(x.a)).map(({ a, d }) => (
-            <PhysicalAssetRow key={a.id} asset={a} derive={d} />
+            <PhysicalAssetRow key={a.id} asset={a} derive={d} total={totalCurrent} />
           ))}
           {detenus.length === 0 && (
             <EmptyState icon="coin" title="Aucun actif détenu"
@@ -280,9 +281,9 @@ function PhysicalView({ ctx }) {
   );
 }
 
-// Un actif détenu, au format d'un support d'une enveloppe : avatar, nom, « quantité × prix · date du prix », valeur et
-// plus-value. La ligne ne s'ouvre pas — l'actif se règle dans « ⋯ › Réglages », comme un support.
-function PhysicalAssetRow({ asset, derive }) {
+// Un actif détenu, au format d'un support d'une enveloppe : avatar, nom, « part dans la rubrique · nombre de pièces » (prix de
+// revient et valeur d'une pièce dans la bulle ; la date se lit dans « Màj »), valeur et plus-value. La ligne ne s'ouvre pas — l'actif se règle dans « ⋯ › Réglages », comme un support.
+function PhysicalAssetRow({ asset, derive, total }) {
   const prix = Number(asset.unitCurrentPrice) || 0;
   const valeur = derive.qty * prix;
   const gain = valeur - derive.cost;
@@ -294,7 +295,8 @@ function PhysicalAssetRow({ asset, derive }) {
       <div className="support-main">
         <div className="support-name">{asset.name}</div>
         <div className="support-sub">
-          {detailActif(asset, derive.qty)}
+          {fmtPct(total > 0 ? (valeur / total) * 100 : 0, { signe: false })}{' · '}
+          <BulleParts prix={prixParPiece(derive, prix)} unite="pièce">{piecesTxt(derive.qty)}</BulleParts>
         </div>
       </div>
       <div style={{ textAlign: 'right' }}>

@@ -612,6 +612,16 @@ function deriverActifPhysique(asset) {
   if (qty <= 1e-9) { qty = 0; cost = 0; }
   return { qty, cost: r2(cost), pmp: qty > 0 ? cost / qty : 0, realized: r2(realized), purchased: r2(purchased), received: r2(received) };
 }
+// Ce qu'affiche la ligne d'un actif détenu (02/01/2027), la même forme que `prixParPart` : le nombre de pièces, leur prix de
+// revient moyen et la valeur d'une pièce. `null` partout où l'app ne sait pas : rien payé (réceptions seules), pas de prix.
+function prixParPiece(derive, prixActuel) {
+  const { qty, cost } = derive || {};
+  if (!(qty > 0)) return { qty: null, revient: null, valeur: null };
+  const revient = cost > 0 ? cost / qty : null;
+  const valeur = Number(prixActuel) > 0 ? Number(prixActuel) : null;
+  // Une seule pièce reçue : sa valeur est déjà le montant de la ligne.
+  return { qty, revient, valeur: valeur && (revient || qty !== 1) ? valeur : null };
+}
 // Les deux lectures historiques, gardées pour leurs appelants (accueil, instantanés, sauvegardes, recherche) : elles
 // passent désormais par le journal.
 function physicalCurrentValue(asset) {

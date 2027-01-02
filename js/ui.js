@@ -827,9 +827,10 @@ function PastilleSupport({ etf }) {
 
 // Les deux prix d'une part (`prixParPart`, compute.js), dans la bulle du nombre de parts (`BulleParts`), à toutes les largeurs :
 // le nom garde la sienne, pour le nom complet et l'ISIN (02/01/2027). Vide quand l'app ne connaît aucun prix.
-const lignesPrixPart = (prix) => !prix ? [] : [["Prix de revient d'une part", prix.revient], ["Valeur d'une part", prix.valeur]].filter((l) => l[1]);
-function BulleParts({ prix, children }) {
-  const lignes = lignesPrixPart(prix);
+// `unite` : « pièce » pour un actif physique (`prixParPiece`), « part » sinon.
+const lignesPrixPart = (prix, unite) => !prix ? [] : [[`Prix de revient d'une ${unite}`, prix.revient], [`Valeur d'une ${unite}`, prix.valeur]].filter((l) => l[1]);
+function BulleParts({ prix, unite = 'part', children }) {
+  const lignes = lignesPrixPart(prix, unite);
   if (lignes.length === 0) return children;
   return (
     <InfoTip className="support-nom-tip" popClassName="infotip-pop--wrap" label={[children, ...lignes.map(([nom, v]) => `${nom} : ${fmt(v)} €`)].join(', ')}
